@@ -432,27 +432,57 @@ for new apps anyway. If you hit this again, the script now prints the full
 `--list` line for the platform and the platforms actually installed on the
 machine, which is enough to tell a preview package from a missing one.
 
-### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
+### "NoClassDefFoundError: com/android/build/gradle/api/BaseVariant"
 
-This is the one failure most likely to appear on a first build, because the
-Android Gradle plugin changed how Kotlin is compiled.
+Hit on CI runs 4 and 5, 2026-11-27, and the reason this project does **not**
+use AGP 9's built-in Kotlin.
 
-AGP 9.0 and later compile Kotlin themselves ("built-in Kotlin"), and this
-project is written for that. If you see this error, something has re-added the
-old plugin. Remove `org.jetbrains.kotlin.android` from `app/build.gradle.kts`.
+```
+Failed to apply plugin 'com.android.internal.application'
+ -> Could not create an instance of KotlinAndroidTarget
+    at BuiltInKotlinServices.initBuiltInKotlinSupport
+ -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
+```
 
-If you need to go back to the old behaviour instead, add both of these to
-`gradle.properties` and re-add the plugin:
+AGP 9's built-in Kotlin asks the Kotlin plugin for a `KotlinAndroidTarget`.
+Gradle then decorates that class, walking all its methods, and one of them
+mentions `BaseVariant` — part of AGP's legacy variant API, which AGP 9
+removed.
+
+Raising the Kotlin version does not help. Unzipping the published plugin jars
+shows `KotlinAndroidTarget` still referencing `BaseVariant` eight times in
+both Kotlin 2.2.21 and 2.4.20, so no released Kotlin fixes it. Run 5 proved
+it: 2.4.21 failed identically to 2.2.21.
+
+So the project takes Google's documented way out
+(`developer.android.com/build/migrate-to-built-in-kotlin`) and uses the
+classic plugin, with these two flags in `gradle.properties`:
 
 ```properties
 android.builtInKotlin=false
 android.newDsl=false
 ```
 
-Both flags are needed; the old plugin is not compatible with the new DSL. This
-is an officially supported escape hatch, but it stops working in AGP 10, so it
-is a way to get unstuck rather than a place to stay. Google's guide:
-`developer.android.com/build/migrate-to-built-in-kotlin`.
+Both are needed. The classic plugin is incompatible with the new DSL, and
+turning the old DSL back on is what restores the legacy variant API the
+plugin reaches for.
+
+**This flag stops working in AGP 10.** Revisit when a Kotlin release ships a
+`KotlinAndroidTarget` free of `BaseVariant` — check with:
+
+```bash
+unzip -p kotlin-gradle-plugin-VERSION.jar \
+  org/jetbrains/kotlin/gradle/plugin/mpp/KotlinAndroidTarget.class |
+  grep -c com/android/build/gradle/api/BaseVariant
+```
+
+Zero means built-in Kotlin can be turned back on: drop both flags and remove
+`org.jetbrains.kotlin.android` from `app/build.gradle.kts`.
+
+### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
+
+The opposite problem: built-in Kotlin is on while the classic plugin is also
+applied. Check that both flags above are still in `gradle.properties`.
 
 ### "Cannot add extension with name 'kotlin'"
 

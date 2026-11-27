@@ -1,13 +1,10 @@
 plugins {
     alias(libs.plugins.android.application)
-    // The Kotlin Android plugin is deliberately NOT applied. Android Gradle
-    // plugin 9.0 and later compile Kotlin themselves ("built-in Kotlin"), and
-    // applying org.jetbrains.kotlin.android alongside it is rejected with
-    // "The 'org.jetbrains.kotlin.android' plugin is no longer required for
-    // Kotlin support since AGP 9.0".
-    // Source: developer.android.com/build/migrate-to-built-in-kotlin,
-    // read 2026-11-27. Declaring the Compose plugin below also pins the
-    // Kotlin Gradle plugin version AGP uses.
+    // The classic Kotlin Android plugin, with AGP 9's built-in Kotlin turned
+    // off in gradle.properties. Built-in Kotlin would be the modern choice,
+    // but it cannot work with any released Kotlin version: see the long
+    // comment in gradle.properties for the stack trace and the evidence.
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.ksp)
 }
@@ -33,8 +30,7 @@ android {
         resourceConfigurations += setOf("en")
     }
 
-    // Java 17 is what AGP 9.5 requires. Kotlin's jvmTarget follows this value
-    // automatically under built-in Kotlin, so it is not set twice.
+    // Java 17 is what AGP 9.5 requires.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -108,6 +104,16 @@ android {
         abortOnError = true
         // Accessibility and correctness problems should fail the build.
         checkDependencies = true
+    }
+}
+
+// Under built-in Kotlin the Kotlin jvmTarget defaults to
+// android.compileOptions.targetCompatibility. With the classic plugin it does
+// not, so it is stated here -- and a mismatch between the Java and Kotlin
+// targets is a confusing class-file-version error later.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
