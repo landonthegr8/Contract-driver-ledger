@@ -97,13 +97,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Order matters here. Building the app comes BEFORE static analysis, so
-      # that a lint complaint cannot stop an installable APK from being
-      # produced and uploaded. Lint findings are worth fixing; they are not
-      # worth standing between a working app and the phone it is for.
-      - name: App unit tests
-        run: ./gradlew :app:testDebugUnitTest -Pandroid=true --no-daemon --stacktrace
-
+      # Order matters. Building and uploading the app comes FIRST, before the
+      # unit tests and before lint, so that neither a failing test nor a lint
+      # complaint can stop an installable APK from existing. Both are worth
+      # fixing; neither is worth standing between a working app and the phone
+      # it is for. A compile error still stops everything, as it must.
       - name: Assemble the debug app
         run: ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace
 
@@ -131,7 +129,10 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      # Last, so everything above has already run and the app is uploaded.
+      # Now that the app exists and has been uploaded, check it over.
+      - name: App unit tests
+        run: ./gradlew :app:testDebugUnitTest -Pandroid=true --no-daemon --stacktrace
+
       - name: Static analysis
         run: ./gradlew :app:lintDebug -Pandroid=true --no-daemon --stacktrace
 

@@ -1,7 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    // No version: it comes from pluginManagement in settings.gradle.kts.
+    id("org.jetbrains.kotlin.jvm")
 }
 
 // Plain Kotlin/JVM. No Android, no third-party runtime dependencies at all:

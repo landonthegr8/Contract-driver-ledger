@@ -472,6 +472,30 @@ up: API 36 is what Google Play requires, and the JDK is 17 either way.
 If you want to try AGP 9 again later, that `grep -c` is the gate. Zero means
 built-in Kotlin is finally usable.
 
+### "ClassNotFoundException: com.android.build.gradle.BaseExtension"
+
+Hit on CI run 8, and the least obvious failure of the lot.
+
+Kotlin's Android support reaches into the Android Gradle plugin's own
+classes: `BaseExtension` is referenced 46 times in Kotlin 2.3.21, 44 times in
+2.4.21 and once in KSP 2.3.14. So the Kotlin plugin and the Android plugin
+must be loaded by the **same** classloader.
+
+A plugin declared in the root `build.gradle.kts` is loaded by the root's
+classloader, which is a *parent* of every module's. The Android plugin can
+only be declared in `:app`. Declare Kotlin in the root and Android in `:app`
+and they end up in parent and child — and the parent cannot see the child's
+classes. Hence the error.
+
+That is why every plugin version lives in `settings.gradle.kts`, under
+`pluginManagement`, and the modules ask for plugins by id with no version.
+Then each plugin is resolved for whichever module asks, so they share a
+loader — and nothing is resolved at all until a module asks, which is what
+lets `:core:test` run with no Android SDK.
+
+If you see this error, something has moved a plugin declaration into a
+`plugins { ... }` block in the root build file. Move it back.
+
 ### A Kotlin or KSP version error
 
 This project pins Kotlin **2.4.21** with KSP **2.3.14**.

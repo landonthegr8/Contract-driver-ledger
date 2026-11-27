@@ -1,27 +1,17 @@
 // Root build file. No plugins are applied here on purpose: the Android plugin
 // must not be resolved unless the :app module is actually part of the build.
 
-// Every Kotlin plugin version is declared here, once, with `apply false`.
+// No plugins are declared or applied here, on purpose.
 //
-// This is not tidiness, it is required. Declaring any one of them puts the
-// Kotlin Gradle plugin jar on the build classpath for every project. A module
-// that then asks for a DIFFERENT plugin id out of that same jar -- say
-// org.jetbrains.kotlin.android -- while naming a version is refused by Gradle
-// with "already on the classpath with an unknown version, so compatibility
-// cannot be checked", because Gradle has a jar but no version recorded for
-// that particular id. Declaring each id here records the version, and the
-// modules can then ask for them freely.
+// A plugin declared in this file is loaded by the root classloader, which is
+// a parent of every module's. The Kotlin plugins and the Android plugin have
+// to end up in the SAME loader, because Kotlin's Android support reaches for
+// AGP's own classes. Declaring Kotlin here and Android in :app put them in
+// parent and child, and CI run 8 died with
+// ClassNotFoundException: com.android.build.gradle.BaseExtension.
 //
-// All three resolve from Maven Central, so :core still builds and tests on a
-// machine with no Android SDK and no access to Google's Maven repository. The
-// Android and KSP plugins are deliberately NOT listed: AGP comes from
-// dl.google.com, and naming it here would make every :core build need that
-// host. It is declared in :app, the only module that uses it.
-plugins {
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.android) apply false
-    alias(libs.plugins.kotlin.compose) apply false
-}
+// So all plugin versions live in settings.gradle.kts, and each module asks
+// for what it needs by id. See the long note there.
 
 tasks.register("verifyCore") {
     group = "verification"

@@ -1,12 +1,12 @@
 plugins {
-    alias(libs.plugins.android.application)
-    // On AGP 8 this is simply how Kotlin is compiled: the plugin is applied
-    // per module with its own version. AGP 9 replaces it with "built-in
-    // Kotlin", which is why this project is on AGP 8 -- see the note in
-    // gradle/libs.versions.toml.
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.ksp)
+    // No versions here: they all come from pluginManagement in
+    // settings.gradle.kts, so these four resolve together into one
+    // classloader. Kotlin's Android support needs to see AGP's classes, and
+    // splitting them across loaders is what broke CI run 8.
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
