@@ -105,6 +105,36 @@ jobs:
       - name: Assemble the debug app
         run: ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace
 
+      # Only runs when the step above failed. An Android library states the
+      # compileSdk and AGP version it demands of its consumers inside its own
+      # .aar, and nowhere else -- not in its POM, and not in its release notes.
+      # When CheckAarMetadata rejects a dependency it names the offender but not
+      # the whole picture, and Google's Maven repository is not reachable from
+      # every environment, so working out which versions are compatible can
+      # otherwise take a round trip per guess. This prints the demands of every
+      # .aar the failed build downloaded, which is the whole answer at once.
+      - name: What each dependency demands (only on failure)
+        if: failure()
+        run: |
+          set -u
+          printf '%-62s %-14s %s\n' DEPENDENCY minCompileSdk minAgpVersion
+          printf '%-62s %-14s %s\n' ---------- ------------- -------------
+          find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" \
+               -name '*.aar' -print 2>/dev/null | sort | while read -r aar; do
+            meta=$(unzip -p "$aar" \
+              META-INF/com/android/build/gradle/aar-metadata.properties \
+              2>/dev/null) || continue
+            sdk=$(printf '%s' "$meta" | sed -n 's/^minCompileSdk=//p' | head -1)
+            agp=$(printf '%s' "$meta" | sed -n 's/^minAgpVersion=//p' | head -1)
+            # .../modules-2/files-2.1/<group>/<name>/<version>/<hash>/<file>
+            name=$(basename "$(dirname "$(dirname "$(dirname "$aar")")")")
+            ver=$(basename "$(dirname "$(dirname "$aar")")")
+            printf '%-62s %-14s %s\n' "$name:$ver" "${sdk:-unstated}" "${agp:-unstated}"
+          done
+          echo
+          echo "compileSdk of this project:"
+          grep -E '^(compileSdk|targetSdk) =' gradle/libs.versions.toml || true
+
       - name: Inspect what was built
         run: |
           set -eu

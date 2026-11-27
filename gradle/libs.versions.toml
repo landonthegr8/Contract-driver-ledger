@@ -27,7 +27,40 @@
 #     36                 target-sdk: since 31 August 2026 new apps must target
 #                        API 36 or higher. AGP 8.13 tops out at 36.1, so 36 is
 #                        both the requirement and the ceiling here.
-#   room, composeBom     the version numbers on their own release pages.
+#   room                 the version number on its own release page.
+#
+# VERIFIED BY A REAL BUILD, the hard way, in CI run 10:
+#   composeBom           2026.06.01, NOT the newest.
+#     2026.11.01         The newest BOM maps to Compose 1.13.0 and Material3
+#                        1.5.0, and CheckAarMetadata rejected all of it with 26
+#                        complaints of the form "requires ... compile against
+#                        version 37 or later of the Android APIs" and "requires
+#                        Android Gradle plugin 9.1.0 or higher". An Android
+#                        library states those demands inside its own .aar and
+#                        nowhere else, so nothing short of a build reveals them.
+#                        Compose raised its compileSdk to API 37 during the
+#                        1.12.0 alphas (compose-ui release notes, 1.12.0-alpha01,
+#                        22 April 2026, "Updated Compose compileSdk to API 37",
+#                        then 1.13.0-alpha03, "compileSdk for Compose libraries
+#                        updated to 37.1"), so the 1.11.x line is the newest
+#                        that still compiles against 36. 2026.06.01 is the last
+#                        BOM released before Compose 1.12.0 (12 August 2026).
+#   androidxCore 1.17.0  core 1.18.0's release notes say "compileSdk changed
+#                        from API 36 to API 36.1", and run 10 proves 1.19.0 went
+#                        to 37. 1.17.0 is the newest that needs only 36. The
+#                        newest BOM had been dragging core up to 1.19.0
+#                        transitively, over this pin, because Gradle takes the
+#                        highest requested version.
+#
+# Going the other way -- compileSdk 37.1 with AGP 9.1 -- was rejected twice
+# over: AGP 9 fails here on built-in Kotlin (see below), and in CI run 3
+# sdkmanager listed platforms;android-37 and then refused to install it, so the
+# platform those libraries want cannot be had on a stable runner. API 36 is
+# also exactly what Google Play requires of new apps, so nothing is lost.
+#
+# If a dependency bump ever fails this way again, the Android job prints every
+# dependency's minCompileSdk and minAgpVersion on failure. Read that table
+# instead of guessing a version.
 #
 # WHY AGP 8.13 AND NOT 9.5, WHICH THIS STARTED ON. Six CI runs went into AGP
 # 9.5.1 and it never compiled a line of app code:
@@ -63,7 +96,7 @@ androidxCore = "1.17.0"
 androidxActivity = "1.11.0"
 androidxLifecycle = "2.9.4"
 androidxNavigation = "2.9.5"
-composeBom = "2026.11.01"
+composeBom = "2026.06.01"
 room = "2.8.5"
 desugar = "2.1.5"
 

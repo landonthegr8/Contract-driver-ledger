@@ -523,6 +523,35 @@ delete the line if it was an optimisation you can live without. Do not assume
 the replacement DSL exists in this AGP version without checking it in a real
 build.
 
+### "requires ... compile against version 37 or later of the Android APIs"
+
+A long numbered list of complaints, one or two per dependency, ending the
+build at a task called `checkDebugAarMetadata`. It means the dependency
+versions and the Android Gradle plugin disagree about how new the SDK is.
+
+An Android library records the `compileSdk` and AGP version it demands of
+whatever uses it inside its own `.aar` file, in
+`META-INF/com/android/build/gradle/aar-metadata.properties`. That is the only
+place it is written down: not the POM, not Maven metadata, usually not even the
+release notes. So the only way to see the whole picture is to look.
+
+The Android CI job does that for you. When the build fails it prints a step
+called **"What each dependency demands (only on failure)"**, listing every
+dependency with its `minCompileSdk` and `minAgpVersion`. Open the failed run in
+the Actions tab, expand that step, and pick dependency versions whose
+`minCompileSdk` is not above this project's `compileSdk` in
+`gradle/libs.versions.toml`.
+
+Two things make this trap easy to fall into:
+
+* **Newest is not safest.** The newest Compose BOM wants `compileSdk` 37.1 and
+  AGP 9.1, neither of which this project can use. See the note at the top of
+  `gradle/libs.versions.toml` for why, and for which versions were chosen.
+* **A pinned version can still be overruled.** Gradle resolves a conflict by
+  taking the *highest* version anyone asks for, so a library that depends on a
+  newer `androidx.core` than the one pinned here wins. The version in the
+  catalogue is a floor, not a ceiling.
+
 ### A Kotlin or KSP version error
 
 This project pins Kotlin **2.4.21** with KSP **2.3.14**.
