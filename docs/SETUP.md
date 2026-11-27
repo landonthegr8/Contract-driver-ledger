@@ -43,6 +43,81 @@ two modules is verified even though the app itself is not.
 
 ---
 
+## 0. No computer? Build it on GitHub instead
+
+You do not need a PC to build or install this app. GitHub's servers compile it
+for you, and your phone installs the result from a web page. Everything below
+is done in a phone browser.
+
+### Once, to set it up
+
+1. On github.com, make a new **empty** repository — no README, no `.gitignore`.
+   Call it `driverledger`. Private is fine.
+2. Get this code into it. If you cannot push from the phone, the easiest route
+   is to ask Claude Code to push it for you; it only needs the repository name.
+
+### Every time you want the app
+
+1. Open the repository on github.com, go to the **Actions** tab.
+2. Choose **Build for my phone** in the left-hand list.
+3. Press **Run workflow**, then the green **Run workflow** button.
+4. Wait a few minutes. When it finishes, open **Releases** (on the repository's
+   front page). The newest one has a `.apk` file.
+5. **Tap the `.apk`.** Android asks whether to allow installing from your
+   browser — say yes — and then installs it.
+
+That is the whole loop. No cable, no computer, no Android Studio.
+
+> **"App not installed", or "update incompatible"?** Uninstall the copy you
+> already have, then tap the file again. Each phone build is signed with a
+> throwaway key that GitHub generates fresh, so Android will not accept a new
+> one as an update of the old one. The next section fixes that for good.
+
+### Making your own signing key, from the phone
+
+Do this once and builds will update in place instead of needing an uninstall,
+and you will be able to put the app on Google Play. You need
+[Termux](https://termux.dev) — the same app Quillorian runs in.
+
+```bash
+pkg update && pkg install openjdk-17
+
+keytool -genkeypair -v \
+  -keystore ~/driverledger-release.jks \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -alias driverledger
+```
+
+It asks for a password twice, then a few details about you; a name and a
+country are enough. **Write the password down somewhere you will still have in
+five years.** Lose it and you can never publish an update to the same app
+again — people have to uninstall and start over.
+
+Now get the key onto the clipboard so you can paste it into GitHub:
+
+```bash
+pkg install termux-api          # also install the Termux:API app from F-Droid
+base64 -w0 ~/driverledger-release.jks | termux-clipboard-set
+```
+
+Then in the phone browser, on your repository: **Settings → Secrets and
+variables → Actions → New repository secret**, and add these four:
+
+| Name | Value |
+| --- | --- |
+| `DRIVERLEDGER_KEYSTORE_BASE64` | paste the clipboard |
+| `DRIVERLEDGER_STORE_PASSWORD` | the password you chose |
+| `DRIVERLEDGER_KEY_ALIAS` | `driverledger` |
+| `DRIVERLEDGER_KEY_PASSWORD` | the same password |
+
+Keep `~/driverledger-release.jks` in Termux and copy it somewhere safe as well.
+It is the identity of your app.
+
+After that, use the **Release** workflow rather than **Build for my phone**. A
+manual run of it defaults to a dry run that builds and checks the signature
+without publishing anything, so you can confirm it works before anything goes
+public.
+
 ## 1. What you need
 
 | Thing | Version | How to check |

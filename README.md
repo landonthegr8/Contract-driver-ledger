@@ -17,9 +17,17 @@ anywhere even if it wanted to.
 Pick the `.apk` file to install on a phone directly, or the `.aab` if you are
 uploading to Google Play.
 
-No release has been published yet. [docs/SETUP.md](docs/SETUP.md) walks through
-building and signing one from scratch, written for someone who has not done it
-before. The short version:
+No release has been published yet.
+
+**No computer?** You do not need one. GitHub builds the app for you and your
+phone installs it from a web page: Actions tab → **Build for my phone** → Run
+workflow → open Releases → tap the `.apk`.
+[docs/SETUP.md section 0](docs/SETUP.md) has the steps, including how to make
+your own signing key from Termux on the phone.
+
+**On a computer**, [docs/SETUP.md](docs/SETUP.md) walks through building and
+signing from scratch, written for someone who has not done it before. The short
+version:
 
 ```bash
 git clone <this repository>

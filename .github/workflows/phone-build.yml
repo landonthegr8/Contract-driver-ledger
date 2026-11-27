@@ -1,0 +1,97 @@
+name: Build for my phone
+
+# For installing on your own phone when you do not have a computer.
+#
+# Press the button in the Actions tab and this builds the app on GitHub's
+# machines, then attaches the .apk to a prerelease. A release page serves the
+# file raw, so tapping it in your phone's browser installs it. An Actions
+# artifact arrives as a .zip, which a phone cannot install without unzipping
+# it first, which is why this exists.
+#
+# Nothing here runs on its own. There is no push or schedule trigger: it only
+# ever runs because you pressed the button.
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "A note to put on the release (optional)"
+        type: string
+        required: false
+
+permissions:
+  contents: write   # to create the prerelease and attach the .apk
+
+jobs:
+  phone-build:
+    name: Debug build for sideloading
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the calculations first
+        run: ./gradlew :core:test -Pandroid=false --no-daemon
+
+      - name: Build the app
+        run: ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace
+
+      - name: Name the file and check it asks for no permissions
+        id: apk
+        run: |
+          set -eu
+          built=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          stamp=$(date -u +%Y%m%d-%H%M)
+          mkdir -p phone
+          cp "$built" "phone/driverledger-debug-$stamp.apk"
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          echo "--- permissions in the built app ---"
+          if "$aapt" dump badging "phone/driverledger-debug-$stamp.apk" 2>/dev/null \
+               | grep -i "uses-permission"; then
+            echo "::error::The built app declares permissions. It must declare none."
+            exit 1
+          fi
+          echo "None, as intended."
+          ls -lh phone/
+
+      - name: Publish it so your phone can install it
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: phone-${{ steps.apk.outputs.stamp }}
+          name: Phone build ${{ steps.apk.outputs.stamp }}
+          prerelease: true
+          files: phone/*.apk
+          body: |
+            A debug build for installing on your own phone.
+
+            **Tap the `.apk` below in your phone's browser to install.** Android
+            will ask whether to allow installing from your browser; say yes.
+
+            ${{ inputs.note }}
+
+            ---
+
+            **If it says "App not installed" or "update incompatible":** uninstall
+            the copy you already have first, then tap the file again. Each of these
+            builds is signed with a throwaway key that GitHub generates fresh, so
+            Android will not treat a new one as an update of the old one.
+
+            To get builds that update in place, set up a signing key once and use
+            the **Release** workflow instead. `docs/SETUP.md` has the steps,
+            including how to do it from a phone with Termux.
+
+            This build is for your own phone. It is not suitable for Google Play
+            or for giving to anyone else.
