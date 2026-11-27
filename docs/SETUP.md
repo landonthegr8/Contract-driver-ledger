@@ -124,7 +124,7 @@ public.
 | --- | --- | --- |
 | A JDK | **17 or newer** | `java -version` |
 | Git | any | `git --version` |
-| Android SDK | platform 37, build-tools 36 | comes with Android Studio |
+| Android SDK | platform 36, build-tools 36 | comes with Android Studio |
 
 You do **not** need to install Gradle. The repository carries a wrapper
 (`./gradlew`) which downloads the exact right version — 9.9.2 — the first time
@@ -322,7 +322,13 @@ Play needs the `.aab` bundle, which the release workflow also produces. Play's
 current requirement is that **new apps target Android 16 (API level 36) or
 higher**, in force since 31 August 2026 (checked 2026-11-27 at
 `developer.android.com/google/play/requirements/target-sdk`). This app targets
-**API 37**, so it exceeds that.
+**API 36**, which meets it.
+
+API 37 was tried first. On 2026-11-27 sdkmanager listed `platforms;android-37`
+as available and then refused to install it, which means it is not in the
+stable channel yet. Once it is, raising `compileSdk` and `targetSdk` in
+`gradle/libs.versions.toml` is the only change needed — AGP 9.5 already
+supports API 37.
 
 Play also runs its own signing scheme. Follow the Play Console's instructions
 when you first upload; your key above becomes the upload key.
@@ -414,12 +420,17 @@ already there, accepts the licences and installs just the platform named in
 `gradle/libs.versions.toml`. If you see this error again, something has
 re-added the action.
 
-### CI: "Could not install platforms;android-37"
+### CI: "Could not install platforms;android-NN"
 
-API 37 is not published in the SDK repository. The script prints the
-platforms that are available and says what to do: lower `compileSdk` and
-`targetSdk` in `gradle/libs.versions.toml` to the newest one listed. Google
-Play's floor for new apps is API 36, so 36 is safe.
+Happened on CI run 3, 2026-11-27, with API 37. The catch is that sdkmanager
+**listed** `platforms;android-37` as available and then refused to install it
+— `--list` includes preview-channel packages, so a platform appearing there
+is not proof it can be installed.
+
+Fixed by dropping to API 36, which installs and which is Google Play's floor
+for new apps anyway. If you hit this again, the script now prints the full
+`--list` line for the platform and the platforms actually installed on the
+machine, which is enough to tell a preview package from a missing one.
 
 ### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
 

@@ -19,9 +19,17 @@
 #                        AGP 9.0-9.5 require Kotlin Gradle plugin >= 2.2.10,
 #                        and align KGP to the Kotlin plugin declared here.
 #   compileSdk/targetSdk developer.android.com/google/play/requirements/target-sdk:
-#     37                 since 31 August 2026 new apps must target API 36 or
-#                        higher. 37 is the current stable level, so this
-#                        exceeds the requirement rather than just meeting it.
+#     36                 since 31 August 2026 new apps must target API 36 or
+#                        higher, so this meets the requirement exactly.
+#
+#                        API 37 was tried first and does not work: CI run 3 on
+#                        2026-11-27 showed sdkmanager LISTING platforms;android-37
+#                        as available and then refusing to install it
+#                        ("Failed to find package 'platforms;android-37'"),
+#                        which means it is not in the stable channel yet.
+#                        android-36 installs. AGP 9.5 supports up to API 37, so
+#                        raising these two numbers is the only change needed
+#                        once the platform is actually published.
 #   room, composeBom     the version numbers printed on their own release pages
 #                        at developer.android.com.
 #
@@ -33,8 +41,8 @@ kotlin = "2.2.21"
 agp = "9.5.1"
 junit = "6.1.3"
 
-compileSdk = "37"
-targetSdk = "37"
+compileSdk = "36"
+targetSdk = "36"
 minSdk = "26"
 buildTools = "36.0.0"
 

@@ -46,14 +46,25 @@ echo "buildTools:  ${build_tools:-(AGP default)}"
 # Usually already accepted on the runner image; harmless if so.
 yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
 
-if ! "$sdkmanager" --install "platforms;android-$compile_sdk"; then
+if [ -d "$sdk/platforms/android-$compile_sdk" ]; then
+  echo "platforms;android-$compile_sdk is already installed."
+elif ! "$sdkmanager" --install "platforms;android-$compile_sdk"; then
   echo "::error::Could not install platforms;android-$compile_sdk."
-  echo "Platforms that ARE available:"
-  "$sdkmanager" --list 2>/dev/null | grep -oE 'platforms;android-[0-9]+' | sort -u -V | tail -15
   echo
-  echo "If API $compile_sdk is not published yet, lower compileSdk and targetSdk in"
-  echo "gradle/libs.versions.toml to the newest one listed above. Google Play's"
-  echo "current floor for new apps is API 36."
+  # Print the matching LINES, not just the package names. sdkmanager will
+  # happily list a platform it then refuses to install, because --list shows
+  # preview-channel packages too -- that is exactly what happened with
+  # android-37 on 2026-11-27 -- and only the full line shows the version and
+  # channel that explain why.
+  echo "What sdkmanager says about this platform:"
+  "$sdkmanager" --list 2>/dev/null | grep -E "platforms;android-$compile_sdk\b" || \
+    echo "  (nothing at all -- the package does not exist in any channel)"
+  echo
+  echo "Platforms that are installed and therefore certainly usable:"
+  ls -1 "$sdk/platforms" 2>/dev/null | sed 's/^/  /' || echo "  (none)"
+  echo
+  echo "Lower compileSdk and targetSdk in gradle/libs.versions.toml to a"
+  echo "platform that installs. Google Play's floor for new apps is API 36."
   exit 1
 fi
 
