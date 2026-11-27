@@ -97,9 +97,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Static analysis
-        run: ./gradlew :app:lintDebug -Pandroid=true --no-daemon --stacktrace
-
+      # Order matters here. Building the app comes BEFORE static analysis, so
+      # that a lint complaint cannot stop an installable APK from being
+      # produced and uploaded. Lint findings are worth fixing; they are not
+      # worth standing between a working app and the phone it is for.
       - name: App unit tests
         run: ./gradlew :app:testDebugUnitTest -Pandroid=true --no-daemon --stacktrace
 
@@ -129,6 +130,10 @@ jobs:
           name: contract-driver-ledger-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Last, so everything above has already run and the app is uploaded.
+      - name: Static analysis
+        run: ./gradlew :app:lintDebug -Pandroid=true --no-daemon --stacktrace
 
       - name: Upload the lint and test reports
         if: always()
