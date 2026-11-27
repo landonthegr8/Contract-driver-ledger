@@ -3,13 +3,29 @@
 # Provenance of every version below. All checks made 2026-11-27.
 #
 # VERIFIED BY BUILDING, in this repository, on Gradle 9.9.2:
-#   kotlin 2.2.21        :core compiles and all its tests pass
+#   kotlin 2.4.21        :core compiles and all its tests pass
+#   ksp 2.3.14           applies alongside Kotlin 2.4.21 and registers its
+#                        kspKotlin task, checked in a throwaway project
 #   junit                the :core test suite runs
 #
-# VERIFIED TO EXIST on Maven Central (repo.maven.apache.org metadata):
-#   kotlin 2.2.21, its compose-compiler-gradle-plugin, and ksp 2.2.21-2.0.5
-#   (the last KSP release that still names its Kotlin version; KSP 2.3.x
-#   dropped the Kotlin prefix, so an exactly matched pair is used instead)
+# Why not Kotlin 2.2.21, which this started on: AGP 9.5's built-in Kotlin
+# crashes with it. CI run 4 on 2026-11-27 failed at plugin-apply time with
+#
+#   Failed to apply plugin 'com.android.internal.application'
+#   -> Could not create an instance of KotlinAndroidTarget
+#      at BuiltInKotlinServices.initBuiltInKotlinSupport
+#   -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
+#
+# KGP 2.2.x still references BaseVariant, a legacy AGP API that AGP 9
+# removed. Google's docs list KGP 2.2.10 as AGP 9.0-9.5's minimum, but AGP
+# 9.6 defaults to KGP 2.4.20, which is the real signal: built-in Kotlin wants
+# a 2.4.x plugin. Opting out of built-in Kotlin instead would not help, since
+# the classic kotlin-android plugin comes from the same KGP that is missing
+# the class.
+#
+# KSP 2.3.x dropped the Kotlin version from its own version number when it
+# decoupled, so there is no exactly matched pair to pin any more; 2.3.14 is
+# the newest and was checked against Kotlin 2.4.21 directly.
 #
 # VERIFIED FROM OFFICIAL DOCUMENTATION but NOT resolved or built here,
 # because dl.google.com is blocked in the environment this was authored in:
@@ -37,7 +53,7 @@
 # GitHub Actions workflow. See docs/SETUP.md, "What has and has not been built".
 
 [versions]
-kotlin = "2.2.21"
+kotlin = "2.4.21"
 agp = "9.5.1"
 junit = "6.1.3"
 
@@ -87,5 +103,5 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-ksp = { id = "com.google.devtools.ksp", version = "2.2.21-2.0.5" }
+kotlin-ksp = { id = "com.google.devtools.ksp", version = "2.3.14" }
 android-application = { id = "com.android.application", version.ref = "agp" }

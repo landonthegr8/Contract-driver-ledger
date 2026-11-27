@@ -460,14 +460,25 @@ The same problem as above, with a different message. Same fix.
 
 ### A Kotlin or KSP version error
 
-Kotlin and KSP must be a matched pair. This project pins Kotlin **2.2.21** with
-KSP **2.2.21-2.0.5** — the KSP version names the Kotlin version it is for.
+This project pins Kotlin **2.4.21** with KSP **2.3.14**.
 
-Newer KSP releases (2.3.x and later) dropped the Kotlin prefix from their
-version numbers, so you can no longer read the pairing off the version string.
-If you raise the Kotlin version, check KSP's own release notes for which
-Kotlin versions that KSP supports. AGP 9.0 to 9.5 additionally require Kotlin
-**2.2.10 or newer**.
+KSP used to name the Kotlin version it was built for (`2.2.21-2.0.5`), but
+from 2.3.0 it decoupled and dropped the prefix, so you can no longer read the
+pairing off the version string. The two above were checked together directly.
+
+Do **not** drop Kotlin to 2.2.x. AGP 9.5's built-in Kotlin crashes with it:
+
+```
+Failed to apply plugin 'com.android.internal.application'
+ -> Could not create an instance of KotlinAndroidTarget
+ -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
+```
+
+KGP 2.2.x still references `BaseVariant`, which AGP 9 removed. Google's docs
+name KGP 2.2.10 as the minimum for AGP 9.0–9.5, but AGP 9.6 defaults to KGP
+2.4.20, and that is the version line that actually works. Opting out of
+built-in Kotlin does not help, because the classic `kotlin-android` plugin
+comes from the same KGP that is missing the class.
 
 ### "Received status code 429 from server" during a download
 
