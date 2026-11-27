@@ -35,8 +35,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare the Android SDK
+        run: ./tools/ci-prepare-android-sdk.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

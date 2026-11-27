@@ -400,6 +400,27 @@ build can see it:
 If the output includes *"no Android SDK found, so the :app module is
 skipped"*, the SDK is not being found. If it does not include that line, it is.
 
+### CI: "Failed to find package 'tools'"
+
+Happened on the very first CI run, 2026-11-27. The cause was
+`android-actions/setup-android`, not this project: the action asks sdkmanager
+for the legacy `tools` package, which Google has removed from the SDK
+repository, so it exits 1 before Gradle ever starts and every later step is
+skipped.
+
+Fixed by dropping that action. GitHub's ubuntu runners already ship the
+Android SDK, so `tools/ci-prepare-android-sdk.sh` finds the SDK that is
+already there, accepts the licences and installs just the platform named in
+`gradle/libs.versions.toml`. If you see this error again, something has
+re-added the action.
+
+### CI: "Could not install platforms;android-37"
+
+API 37 is not published in the SDK repository. The script prints the
+platforms that are available and says what to do: lower `compileSdk` and
+`targetSdk` in `gradle/libs.versions.toml` to the newest one listed. Google
+Play's floor for new apps is API 36, so 36 is safe.
+
 ### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
 
 This is the one failure most likely to appear on a first build, because the
