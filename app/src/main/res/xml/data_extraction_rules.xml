@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 and later. The two sections are deliberately different.
+
+  cloud-backup: the database is EXCLUDED. A driver's earnings, mileage and
+  fuel receipts are their own business and are not copied to anyone's servers,
+  not even their own cloud account, without them asking. Exporting a
+  spreadsheet is how a copy leaves the phone, and the driver chooses when.
+
+  device-transfer: the database is INCLUDED. Setting up a new phone from the
+  old one is a direct transfer between two devices the driver holds, so the
+  records come across and a year of work is not lost to a broken screen.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

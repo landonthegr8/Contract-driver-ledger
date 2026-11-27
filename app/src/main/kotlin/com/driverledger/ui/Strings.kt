@@ -1,0 +1,164 @@
+package com.driverledger.ui
+
+/**
+ * Every word the driver reads.
+ *
+ * Kept in one place so the whole voice of the app can be read at once, and so
+ * that nothing says more than it can do. Two rules were applied throughout:
+ *
+ *  - Nothing claims to know something it only guessed. Where a figure rests on
+ *    an assumption, the wording says so ("using the figure you entered").
+ *  - Nothing claims a connection to a delivery platform, because there is
+ *    none.
+ */
+object Strings {
+
+    const val APP_NAME = "DriverLedger"
+
+    // --- navigation ---
+    const val TAB_DASHBOARD = "Today"
+    const val TAB_RECORDS = "Records"
+    const val TAB_FUEL = "Fuel"
+    const val TAB_SETTINGS = "Setup"
+
+    // --- dashboard ---
+    const val DASHBOARD_TITLE = "Today"
+    const val NET_PROFIT = "Kept after costs"
+    const val NET_PROFIT_HELP =
+        "What you earned, less the fuel and the running costs of your car."
+    const val GROSS_EARNINGS = "Paid to you"
+    const val OFFERED_PAY = "Offered"
+    const val OVERHEAD = "Cost to earn it"
+    const val PER_HOUR = "An hour"
+    const val PER_MILE = "A mile"
+    const val MILES = "Miles"
+    const val TRIPS = "Trips"
+    const val ACCEPTANCE = "Offers taken"
+    const val NO_RECORDS_YET = "Nothing recorded yet"
+    const val NO_RECORDS_BODY =
+        "Record an offer and it will show up here. You can fill in the pay and " +
+            "mileage afterwards."
+    const val START_SHIFT = "Start shift"
+    const val END_SHIFT = "End shift"
+    const val SHIFT_RUNNING = "Shift running since"
+    const val RECORD_OFFER = "Record an offer"
+    const val ADD_FUEL = "Add fuel"
+    const val PERIOD_TODAY = "Today"
+    const val PERIOD_WEEK = "This week"
+    const val PERIOD_MONTH = "This month"
+    const val PERIOD_ALL = "All time"
+    const val HOURS_FROM_SHIFTS = "From your recorded shifts, waiting time included"
+    const val HOURS_FROM_TRIPS = "From time on trips only, as no shift was recorded"
+    const val HOURS_NONE = "No times recorded yet"
+    const val MILES_OVER_OFFER = "Further than the offers claimed"
+
+    // --- records ---
+    const val RECORDS_TITLE = "Every record"
+    const val FILTER_ALL = "All"
+    const val FILTER_COMPLETED = "Finished"
+    const val FILTER_DECLINED = "Declined"
+    const val FILTER_NEEDS_ATTENTION = "Needs filling in"
+    const val NEEDS_ATTENTION_BADGE = "Needs filling in"
+
+    // --- trip form ---
+    const val NEW_TRIP_TITLE = "Record an offer"
+    const val EDIT_TRIP_TITLE = "Edit this trip"
+    const val FIELD_SERVICE = "Platform"
+    const val FIELD_STATUS = "What happened"
+    const val FIELD_OFFERED_PAY = "Pay offered"
+    const val FIELD_OFFERED_MILES = "Miles the offer claimed"
+    const val FIELD_BASE_PAY = "Base pay received"
+    const val FIELD_TIPS = "Tip"
+    const val FIELD_INCENTIVES = "Bonus or promotion"
+    const val FIELD_ACTUAL_MILES = "Miles you actually drove"
+    const val FIELD_VEHICLE = "Vehicle"
+    const val FIELD_NOTES = "Note to yourself"
+    const val FIELD_OFFERED_AT = "When the offer came in"
+    const val FIELD_COMPLETED_AT = "When you finished"
+    const val OPTIONAL_HINT = "Leave blank if you do not know yet"
+    const val SAVE = "Save"
+    const val CANCEL = "Cancel"
+    const val DELETE = "Delete"
+    const val UNDO = "Undo"
+    const val EDIT = "Edit"
+    const val CLOSE = "Close"
+    const val BACK = "Back"
+
+    // --- fuel form ---
+    const val FUEL_TITLE = "Fuel"
+    const val NEW_FUEL_TITLE = "Add a fuel purchase"
+    const val EDIT_FUEL_TITLE = "Edit this fuel purchase"
+    const val FIELD_PRICE_PER_UNIT = "Price on the pump"
+    const val FIELD_VOLUME = "How much went in"
+    const val FIELD_ODOMETER = "Odometer now"
+    const val FIELD_RECEIPT_TOTAL = "Receipt total"
+    const val FIELD_RECEIPT_TOTAL_HINT = "Leave blank to work it out from price and quantity"
+    const val FIELD_PAYMENT_LABEL = "Paid with"
+    const val FIELD_PAYMENT_LABEL_HINT =
+        "A name you will recognise, such as \"Visa ...4821\". Never a full card number."
+    const val FIELD_FILLED_TANK = "Filled the tank right up"
+    const val FILLED_TANK_HELP =
+        "Fuel economy can only be measured between two full tanks, so this matters."
+    const val FUEL_NEEDS_TWO =
+        "Add one more full fill-up and the app can measure your real fuel economy."
+    const val MEASURED_MPG = "Measured"
+    const val ROLLING_MPG = "Your average so far"
+
+    // --- costs ---
+    const val COSTS_TITLE = "Running costs"
+    const val COSTS_INTRO =
+        "These are what it costs to run your car, beyond fuel. The app starts with " +
+            "rough placeholders; change them to your own numbers."
+    const val COST_PER_MILE = "For every mile"
+    const val COST_PER_HOUR = "For every hour"
+    const val COST_PER_TRIP = "For every trip"
+    const val COST_STANDING = "Standing charge"
+    const val COST_STANDING_HELP =
+        "A bill you pay whether you drive or not, such as insurance. It is shared " +
+            "across the trips in its period, so a share settles down as the period fills up."
+    const val ADD_COST = "Add a cost"
+
+    // --- data ---
+    const val DATA_TITLE = "Your data"
+    const val EXPORT_TITLE = "Export a spreadsheet"
+    const val EXPORT_BODY =
+        "Writes every record and every figure to a spreadsheet file you choose. " +
+            "Opens in Excel, Google Sheets, LibreOffice and Numbers."
+    const val EXPORT_BUTTON = "Export"
+    const val IMPORT_TITLE = "Import from a file"
+    const val IMPORT_BODY =
+        "If a platform lets you download your own trips as a CSV file, you can bring " +
+            "it in here. You choose the file and match up the columns, and you see what " +
+            "was read before anything is saved."
+    const val IMPORT_BUTTON = "Choose a file"
+    const val IMPORT_CONFIRM = "Save these trips"
+    const val NO_INTEGRATIONS_TITLE = "Why there is no automatic sync"
+    const val NO_INTEGRATIONS_BODY =
+        "No delivery platform offers drivers a documented way for an app to read their " +
+            "trips. Anything claiming otherwise is either reading your screen, holding " +
+            "your password, or guessing. DriverLedger does none of those: it has no " +
+            "internet permission at all. Entering an offer takes a few seconds, and " +
+            "importing a file you downloaded yourself does the rest."
+    const val DELETE_ALL = "Delete every record"
+    const val DELETE_ALL_CONFIRM =
+        "This deletes every trip, fuel purchase and shift, for good. Export first if " +
+            "you want to keep a copy. Type DELETE to confirm."
+
+    // --- confirmations and errors ---
+    const val CONFIRM_DELETE_TRIP_TITLE = "Delete this trip?"
+    const val CONFIRM_DELETE_TRIP_BODY =
+        "It comes out of all your totals. You can undo this straight away."
+    const val CONFIRM_DELETE_FUEL_TITLE = "Delete this fuel purchase?"
+    const val CONFIRM_DELETE_FUEL_BODY =
+        "Your fuel cost per mile will be worked out again without it."
+    const val CONFIRM_DISCARD_TITLE = "Throw away your changes?"
+    const val CONFIRM_DISCARD_BODY = "What you have typed on this screen will be lost."
+    const val DISCARD = "Throw away"
+    const val KEEP_EDITING = "Keep editing"
+    const val COULD_NOT_READ = "Your records could not be read"
+    const val TRY_AGAIN = "Try again"
+
+    // --- shared ---
+    const val NOT_KNOWN = "—"
+    const val WHATS_THIS = "What's this?"
+}

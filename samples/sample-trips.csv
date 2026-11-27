@@ -1,0 +1,9 @@
+Service,Offer time,Finish time,Offered pay,Base pay,Tips,Miles,Status
+DoorDash,2026-11-13 16:06,2026-11-13 16:30,7.25,2.75,6.00,5.8,completed
+Uber Eats,2026-11-13 16:31,,4.10,,,7.9,declined
+Uber Eats,2026-11-13 16:44,2026-11-13 17:17,11.40,4.10,8.50,9.4,completed
+DoorDash,2026-11-13 17:32,2026-11-13 17:52,6.00,2.50,3.00,3.4,completed
+Grubhub,2026-11-13 17:58,,3.25,,,6.4,declined
+DoorDash,2026-11-13 18:19,2026-11-13 18:33,8.50,3.00,0.00,2.7,cancelled
+Grubhub,2026-11-13 18:51,2026-11-13 19:19,9.75,3.50,7.25,7.1,completed
+"Local Courier Co",2026-11-13 19:42,2026-11-13 20:01,5.50,2.10,4.00,3.1,completed

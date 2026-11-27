@@ -1,0 +1,430 @@
+# Setting it up, start to finish
+
+Written for someone who has not built an Android app before. Every command is
+one you can copy. If a step fails, the troubleshooting section at the end lists
+the failures that actually happen and what to do about each.
+
+---
+
+## Honest status first: what has and has not been built
+
+This matters more than anything else on this page, so it is at the top.
+
+| Part | Status |
+| --- | --- |
+| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 185 tests, all passing, on Kotlin 2.2.21 and Gradle 9.9.2. |
+| The exported spreadsheet | **Produced and verified**, including being read back by openpyxl, an unrelated library. |
+| The Android app (`app/`) — screens, database, export plumbing | **Written but never compiled.** See below. |
+| An installable `.apk` | **Never produced.** |
+
+The Android half needs the Android SDK and the Android Gradle plugin, both of
+which are served from `dl.google.com`. The environment this repository was
+authored in could not reach that host, so the `app/` module has never been
+compiled, no APK has ever been built, and the instrumented tests have never
+run.
+
+Everything about the Android module — its dependency versions, its plugin
+configuration, its API usage — was taken from official documentation on
+2026-11-27 rather than from a successful build. The version catalogue
+(`gradle/libs.versions.toml`) records, line by line, which versions were
+verified by building, which were verified to exist, and which came only from
+documentation.
+
+**So the first time you run the Android build is the first time it has ever
+been run.** Expect to fix something. The troubleshooting section covers the
+failures that are most likely, and the `:core` tests will keep passing
+regardless, so you can always tell a toolchain problem from a logic one.
+
+One check was built specially to narrow this gap:
+`core/src/test/kotlin/com/driverledger/core/AppFacingApiTest.kt` calls every
+single `core` function, property and overload that the app module uses, with
+the same argument types. It compiles and passes. So the boundary between the
+two modules is verified even though the app itself is not.
+
+---
+
+## 1. What you need
+
+| Thing | Version | How to check |
+| --- | --- | --- |
+| A JDK | **17 or newer** | `java -version` |
+| Git | any | `git --version` |
+| Android SDK | platform 37, build-tools 36 | comes with Android Studio |
+
+You do **not** need to install Gradle. The repository carries a wrapper
+(`./gradlew`) which downloads the exact right version — 9.9.2 — the first time
+you run it. Its checksum is pinned in
+`gradle/wrapper/gradle-wrapper.properties`, so a tampered download is refused.
+
+The easiest way to get the Android SDK is [Android
+Studio](https://developer.android.com/studio). Install it, open it once, and
+let it finish its first-run setup. That installs the SDK and sets everything
+up.
+
+### Only want to check the arithmetic?
+
+Then you need **nothing but a JDK**. This works on any machine, with no Android
+SDK at all:
+
+```bash
+./gradlew :core:test
+```
+
+That runs all 185 calculation tests. The app module is skipped automatically
+when no SDK is present, and a line in the output says so. This is the
+single most useful command in the repository.
+
+## 2. Get the code
+
+```bash
+git clone <this repository's URL>
+cd driverledger
+```
+
+## 3. Point the build at your SDK
+
+If you installed Android Studio and opened the project in it once, this is
+already done. Otherwise create a file called `local.properties` in the project
+root:
+
+```properties
+sdk.dir=/home/you/Android/Sdk
+```
+
+On macOS that path is usually `/Users/you/Library/Android/sdk`; on Windows,
+`C:\\Users\\you\\AppData\\Local\\Android\\Sdk`.
+
+`local.properties` is in `.gitignore` and must never be committed — it is
+specific to your machine.
+
+You can also set the `ANDROID_HOME` environment variable instead. The build
+checks `local.properties` first, then `ANDROID_HOME`, then `ANDROID_SDK_ROOT`.
+
+## 4. Build the app
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+The first run downloads Gradle and every dependency, and takes a few minutes.
+Later runs are much quicker.
+
+The app lands here:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+That file is installable. It is signed with a throwaway debug key that Android
+Studio generates, which is fine for your own phone and useless for anything
+else.
+
+## 5. Put it on your phone
+
+### The simple way: a cable
+
+1. On the phone: **Settings → About phone**, tap **Build number** seven times.
+   You now have Developer options.
+2. **Settings → System → Developer options → USB debugging**, turn it on.
+3. Plug the phone in. It will ask whether to trust the computer. Say yes.
+4. Then:
+
+```bash
+adb devices                                          # confirms the phone is seen
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`adb` lives in `<your SDK>/platform-tools/`.
+
+### The other way: copy the file
+
+Copy the `.apk` onto the phone however you like, tap it in the phone's Files
+app, and allow installing from that app when asked. Android will warn you that
+the file comes from an unknown source; that warning is correct, and the reason
+to trust this one is that you built it yourself.
+
+## 6. Make a proper signed release
+
+A debug app expires and cannot be updated in place or put on Google Play. For
+anything beyond your own phone you need your own signing key.
+
+**Your signing key is the identity of your app.** If you lose it you cannot
+ever publish an update to the same app — users have to uninstall and start
+again. Back it up somewhere you will still have in five years.
+
+### Create the key
+
+```bash
+keytool -genkeypair -v \
+  -keystore driverledger-release.jks \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -alias driverledger
+```
+
+It asks for a password twice and then some details about you. The details end
+up inside the certificate; a name and a country are enough.
+
+**Put `driverledger-release.jks` somewhere outside this repository.**
+`.gitignore` already refuses `*.jks`, `*.keystore` and `keystore.properties`,
+but the only real safeguard is keeping it out of the folder.
+
+### Build with it, locally
+
+Create `keystore.properties` in the project root — it is gitignored:
+
+```properties
+storeFile=/home/you/keys/driverledger-release.jks
+storePassword=the password you chose
+keyAlias=driverledger
+keyPassword=the password you chose
+```
+
+Then:
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+Output: `app/build/outputs/apk/release/app-release.apk`.
+
+Check it really is signed:
+
+```bash
+"$ANDROID_HOME"/build-tools/*/apksigner verify --verbose --print-certs \
+  app/build/outputs/apk/release/app-release.apk
+```
+
+If no key is configured, `assembleRelease` still works but produces an
+**unsigned** app, which Android will refuse to install. That is deliberate: the
+build does not fail on a machine with no signing material, it just cannot
+produce something installable.
+
+### Build it on GitHub instead
+
+`.github/workflows/release.yml` builds and signs a release, verifies the
+signature, and attaches the files to a GitHub release. **No credentials are in
+this repository**; the workflow reads four repository secrets.
+
+Add them under **Settings → Secrets and variables → Actions → New repository
+secret**:
+
+| Secret | Value |
+| --- | --- |
+| `DRIVERLEDGER_KEYSTORE_BASE64` | your `.jks` file, base64 encoded |
+| `DRIVERLEDGER_STORE_PASSWORD` | the keystore password |
+| `DRIVERLEDGER_KEY_ALIAS` | `driverledger` |
+| `DRIVERLEDGER_KEY_PASSWORD` | the key password |
+
+Encode the keystore like this:
+
+```bash
+base64 -w0 driverledger-release.jks            # Linux
+base64 -i driverledger-release.jks | tr -d '\n'   # macOS
+```
+
+Then either push a version tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+…or go to the **Actions** tab, choose **Release**, and press **Run workflow**.
+A manual run defaults to a **dry run**: it builds, signs and verifies, but
+publishes nothing. Untick the box when you actually want a release published.
+
+The workflow refuses to start if any of the four secrets is missing, and tells
+you which. It deletes the decoded key from the runner before it finishes, even
+if an earlier step failed.
+
+> **Publishing a release is public and hard to undo.** Nothing in this
+> repository publishes anything on its own: a release needs either a version
+> tag you pushed or a button you pressed.
+
+### Google Play
+
+Play needs the `.aab` bundle, which the release workflow also produces. Play's
+current requirement is that **new apps target Android 16 (API level 36) or
+higher**, in force since 31 August 2026 (checked 2026-11-27 at
+`developer.android.com/google/play/requirements/target-sdk`). This app targets
+**API 37**, so it exceeds that.
+
+Play also runs its own signing scheme. Follow the Play Console's instructions
+when you first upload; your key above becomes the upload key.
+
+## 7. Backing up your records
+
+**There is no cloud copy. This is the backup.**
+
+The records live in one database file in the app's private storage. Nothing
+copies it anywhere. A cloud backup is deliberately switched off, so a Google
+account backup does **not** contain your earnings.
+
+So: **Setup → Your data → Export**, regularly. Pick somewhere that is itself
+backed up — a Drive folder, a Dropbox folder, an SD card you keep. A weekly
+export takes ten seconds and is the difference between a lost phone costing you
+a phone and costing you a year of records.
+
+Setting up a new phone directly from the old one **does** bring the records
+across, because device-to-device transfer is allowed. A phone that is simply
+lost or broken does not.
+
+## 8. What the export contains
+
+One `.xlsx` file, ten sheets, opening in Excel, Google Sheets, LibreOffice and
+Numbers:
+
+| Sheet | Contents |
+| --- | --- |
+| **Trips** | Every offer and trip, 37 columns: everything you recorded and everything the app worked out. |
+| **Fuel** | Every receipt, plus the economy measured across each one. |
+| **Shifts** | One row per shift with its totals. |
+| **Daily**, **Weekly**, **Monthly** | Totals per period. |
+| **By service** | Which platform actually pays. |
+| **Operating costs** | The cost rules that were in force. |
+| **Vehicles** | Each vehicle and its measured economy. |
+| **How numbers were worked out** | Plain-words explanations of every figure in the file. |
+
+Money is written as real numbers with a currency format, dates as real dates,
+percentages as real percentages — so you can sort, filter and build your own
+formulas on top. Each primary timestamp also appears as an exact ISO-8601 UTC
+string, so nothing is lost to time-zone guessing.
+
+Exports are **byte-reproducible**: the same records always produce an identical
+file. Two exports that differ mean your records changed.
+
+## 9. Running the checks
+
+```bash
+./gradlew :core:test                      # the money arithmetic. 185 tests.
+./gradlew :core:exportDemo                # regenerate the sample spreadsheet
+python3 -m pip install openpyxl
+python3 tools/verify_export.py samples/driverledger-sample-export.xlsx
+./gradlew :app:testDebugUnitTest          # app unit tests (needs the SDK)
+./gradlew :app:lintDebug                  # static analysis (needs the SDK)
+./gradlew :app:connectedDebugAndroidTest  # needs a plugged-in phone or emulator
+```
+
+The instrumented tests (`connectedDebugAndroidTest`) need a real device or
+emulator and are not run in CI, because an emulator in CI is slow and flaky.
+Run them on your phone before a release.
+
+---
+
+## Troubleshooting
+
+### "SDK location not found"
+
+The build cannot find your Android SDK. Go back to step 3. To check whether the
+build can see it:
+
+```bash
+./gradlew :core:test
+```
+
+If the output includes *"no Android SDK found, so the :app module is
+skipped"*, the SDK is not being found. If it does not include that line, it is.
+
+### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
+
+This is the one failure most likely to appear on a first build, because the
+Android Gradle plugin changed how Kotlin is compiled.
+
+AGP 9.0 and later compile Kotlin themselves ("built-in Kotlin"), and this
+project is written for that. If you see this error, something has re-added the
+old plugin. Remove `org.jetbrains.kotlin.android` from `app/build.gradle.kts`.
+
+If you need to go back to the old behaviour instead, add both of these to
+`gradle.properties` and re-add the plugin:
+
+```properties
+android.builtInKotlin=false
+android.newDsl=false
+```
+
+Both flags are needed; the old plugin is not compatible with the new DSL. This
+is an officially supported escape hatch, but it stops working in AGP 10, so it
+is a way to get unstuck rather than a place to stay. Google's guide:
+`developer.android.com/build/migrate-to-built-in-kotlin`.
+
+### "Cannot add extension with name 'kotlin'"
+
+The same problem as above, with a different message. Same fix.
+
+### A Kotlin or KSP version error
+
+Kotlin and KSP must be a matched pair. This project pins Kotlin **2.2.21** with
+KSP **2.2.21-2.0.5** — the KSP version names the Kotlin version it is for.
+
+Newer KSP releases (2.3.x and later) dropped the Kotlin prefix from their
+version numbers, so you can no longer read the pairing off the version string.
+If you raise the Kotlin version, check KSP's own release notes for which
+Kotlin versions that KSP supports. AGP 9.0 to 9.5 additionally require Kotlin
+**2.2.10 or newer**.
+
+### "Received status code 429 from server" during a download
+
+Maven Central is rate-limiting you. It is temporary. Wait a minute and run the
+command again; Gradle keeps what it already downloaded.
+
+### "Received status code 403" or a connection refused on `dl.google.com`
+
+Your network is blocking Google's Maven repository. The `:core` tests still
+work (`./gradlew :core:test -Pandroid=false`), but the Android app cannot be
+built until that host is reachable. This is exactly the situation the
+repository was written in.
+
+### Gradle runs out of memory
+
+Lower the heap in `gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx1g -XX:MaxMetaspaceSize=384m
+```
+
+### "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+
+A version of the app signed with a different key is already installed —
+typically a debug build when you are installing a release build, or the other
+way round. Uninstall it first:
+
+```bash
+adb uninstall com.driverledger
+adb uninstall com.driverledger.debug
+```
+
+The debug build deliberately uses the id `com.driverledger.debug`, so a debug
+and a release copy can live on the phone at once.
+
+### "App not installed" when tapping the file on the phone
+
+Either the app is unsigned (see step 6), or a copy signed with a different key
+is already installed (see above).
+
+### Android lint fails the build
+
+`abortOnError` is on, so lint problems stop the build on purpose. Read the
+report it points at:
+
+```
+app/build/reports/lint-results-debug.html
+```
+
+### Something in the app module does not compile
+
+Expected on a first run — see the status section at the top of this page.
+`./gradlew :core:test` keeps passing regardless, so you can always tell whether
+you have broken the arithmetic or just the Android wiring. Fix the compile
+error; the calculations underneath are tested and are not the problem.
+
+### The sample export check fails in CI
+
+The committed sample export no longer matches what the code produces, which
+means a calculation changed. If that was intended:
+
+```bash
+./gradlew :core:exportDemo
+git add samples/driverledger-sample-export.xlsx
+```
+
+If it was not intended, you have found a real regression.

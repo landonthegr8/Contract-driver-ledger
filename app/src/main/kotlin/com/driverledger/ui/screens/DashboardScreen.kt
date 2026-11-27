@@ -1,0 +1,338 @@
+package com.driverledger.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.item
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.collectAsState
+import com.driverledger.core.calc.Aggregator
+import com.driverledger.core.calc.HourlyBasis
+import com.driverledger.core.calc.Ledger
+import com.driverledger.core.calc.PeriodGranularity
+import com.driverledger.core.calc.Periods
+import com.driverledger.core.calc.Summary
+import com.driverledger.data.LedgerRepository
+import com.driverledger.data.WriteOutcome
+import com.driverledger.ui.FigureTile
+import com.driverledger.ui.Format
+import com.driverledger.ui.KeyValueRow
+import com.driverledger.ui.LedgerContent
+import com.driverledger.ui.SectionCard
+import com.driverledger.ui.Strings
+import com.driverledger.ui.WarningBanner
+import com.driverledger.ui.lossColor
+import com.driverledger.ui.profitColor
+import kotlinx.coroutines.launch
+
+/** Which stretch of time the dashboard is showing. */
+private enum class DashboardPeriod(val label: String, val granularity: PeriodGranularity) {
+    TODAY(Strings.PERIOD_TODAY, PeriodGranularity.DAY),
+    WEEK(Strings.PERIOD_WEEK, PeriodGranularity.WEEK),
+    MONTH(Strings.PERIOD_MONTH, PeriodGranularity.MONTH),
+    ALL(Strings.PERIOD_ALL, PeriodGranularity.ALL_TIME),
+}
+
+/**
+ * The at-a-glance screen.
+ *
+ * It answers one question before anything else: **what did I keep?** That
+ * figure is the largest thing on the screen, and the figures that explain it —
+ * what was offered, what was paid, what it cost — sit underneath in that
+ * order, because that is the order the money actually moves in.
+ *
+ * Everything else a driver might want is a tap away rather than on this
+ * screen. One job at a time.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DashboardScreen(
+    repository: LedgerRepository,
+    snackbarHostState: SnackbarHostState,
+    onRecordOffer: () -> Unit,
+    onAddFuel: () -> Unit,
+    onSeeRecords: () -> Unit,
+) {
+    var period by rememberSaveable { mutableStateOf(DashboardPeriod.TODAY) }
+    val scope = rememberCoroutineScope()
+    val openShiftFlow = remember(repository) { repository.observeOpenShift() }
+    val openShift by openShiftFlow.collectAsState(initial = null)
+
+    Column {
+        TopAppBar(title = { Text(Strings.DASHBOARD_TITLE) })
+
+        LedgerContent(repository = repository) { ledger ->
+            val summary = summaryFor(ledger, period)
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item {
+                    // Scrolls sideways rather than wrapping, so the four
+                    // choices stay on one line on a narrow phone.
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DashboardPeriod.entries.forEach { option ->
+                            FilterChip(
+                                selected = period == option,
+                                onClick = { period = option },
+                                label = { Text(option.label) },
+                            )
+                        }
+                    }
+                }
+
+                if (ledger.trips.isEmpty()) {
+                    item {
+                        com.driverledger.ui.EmptyState(
+                            title = Strings.NO_RECORDS_YET,
+                            body = Strings.NO_RECORDS_BODY,
+                            action = {
+                                Button(onClick = onRecordOffer) {
+                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Text(Strings.RECORD_OFFER)
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    item { HeadlineCard(summary) }
+                    item { WhereItWentCard(summary) }
+                    item { RatesCard(summary) }
+                    item {
+                        TextButton(onClick = onSeeRecords) {
+                            Text("See every record")
+                        }
+                    }
+                }
+
+                item {
+                    ShiftAndActionsCard(
+                        shiftStartedAt = openShift?.startedAt,
+                        zone = ledger.zone,
+                        onStartShift = {
+                            scope.launch {
+                                report(snackbarHostState, repository.startShift(null, null))
+                            }
+                        },
+                        onEndShift = {
+                            scope.launch {
+                                report(snackbarHostState, repository.endOpenShift())
+                            }
+                        },
+                        onRecordOffer = onRecordOffer,
+                        onAddFuel = onAddFuel,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The bucket covering right now.
+ *
+ * `byPeriod` returns buckets newest first, but the newest bucket is not
+ * necessarily the current one: open the app on a quiet Tuesday and the most
+ * recent day with records might be Saturday. Showing Saturday's takings under
+ * the heading "Today" would be a plain lie, so a period with nothing in it
+ * comes back as a bucket of zeroes carrying the right label.
+ */
+private fun summaryFor(ledger: Ledger, period: DashboardPeriod): Summary {
+    if (period == DashboardPeriod.ALL) return ledger.overall()
+
+    val today = java.time.LocalDate.now(ledger.zone)
+    val current = ledger.byPeriod(period.granularity).firstOrNull { bucket ->
+        val key = bucket.key ?: return@firstOrNull false
+        !today.isBefore(key.start) && today.isBefore(key.endExclusive)
+    }
+    if (current != null) return current
+
+    return Aggregator.overall(emptyList()).copy(
+        label = period.label,
+        key = Periods.keyFor(today, period.granularity),
+    )
+}
+
+@Composable
+private fun HeadlineCard(summary: Summary) {
+    SectionCard(title = summary.label) {
+        FigureTile(
+            label = Strings.NET_PROFIT,
+            value = Format.money(summary.netProfit),
+            signedValue = summary.netProfit.cents,
+            help = Strings.NET_PROFIT_HELP,
+            emphasise = true,
+        )
+        if (summary.netProfit.isNegative) {
+            Text(
+                text = "You spent more than you were paid over this period.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = lossColor,
+            )
+        }
+        WarningBanner(
+            messages = summary.warnings.map { it.message },
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun WhereItWentCard(summary: Summary) {
+    SectionCard(title = "Where it went") {
+        KeyValueRow(Strings.OFFERED_PAY, Format.money(summary.offeredPay))
+        KeyValueRow(Strings.GROSS_EARNINGS, Format.money(summary.grossEarnings), emphasise = true)
+        KeyValueRow("  Base pay", Format.money(summary.basePay))
+        KeyValueRow("  Tips", Format.money(summary.tips))
+        KeyValueRow("  Bonuses", Format.money(summary.incentives))
+        KeyValueRow("Fuel", "-" + Format.moneyMagnitude(summary.fuelCost), valueColor = lossColor)
+        KeyValueRow(
+            label = "Other running costs",
+            value = "-" + Format.moneyMagnitude(summary.directCosts - summary.fuelCost),
+            valueColor = lossColor,
+        )
+        if (summary.standingCharges.isPositive) {
+            KeyValueRow(
+                label = "Share of standing charges",
+                value = "-" + Format.moneyMagnitude(summary.standingCharges),
+                valueColor = lossColor,
+            )
+        }
+        KeyValueRow(
+            label = Strings.NET_PROFIT,
+            value = Format.money(summary.netProfit),
+            valueColor = if (summary.netProfit.isNegative) lossColor else profitColor,
+            emphasise = true,
+        )
+    }
+}
+
+@Composable
+private fun RatesCard(summary: Summary) {
+    SectionCard(
+        title = "What that works out to",
+        help = when (summary.hourlyBasis) {
+            HourlyBasis.CLOCKED -> Strings.HOURS_FROM_SHIFTS
+            HourlyBasis.ON_TRIP -> Strings.HOURS_FROM_TRIPS
+            HourlyBasis.NONE -> Strings.HOURS_NONE
+        },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            FigureTile(
+                label = Strings.PER_HOUR,
+                value = Format.perHour(summary.netPerHour),
+                modifier = Modifier.weight(1f),
+            )
+            FigureTile(
+                label = Strings.PER_MILE,
+                value = Format.perMile(summary.netPerMile),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            FigureTile(
+                label = Strings.TRIPS,
+                value = summary.earningTrips.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            FigureTile(
+                label = Strings.ACCEPTANCE,
+                value = Format.percent(summary.acceptanceRate),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        KeyValueRow(Strings.MILES, Format.miles(summary.actualMiles))
+        if (summary.mileageVariance.isPositive) {
+            KeyValueRow(
+                label = Strings.MILES_OVER_OFFER,
+                value = Format.miles(summary.mileageVariance),
+            )
+        }
+        KeyValueRow("Time counted", Format.duration(summary.hourlyWindow))
+    }
+}
+
+@Composable
+private fun ShiftAndActionsCard(
+    shiftStartedAt: java.time.Instant?,
+    zone: java.time.ZoneId,
+    onStartShift: () -> Unit,
+    onEndShift: () -> Unit,
+    onRecordOffer: () -> Unit,
+    onAddFuel: () -> Unit,
+) {
+    SectionCard(title = "Right now") {
+        if (shiftStartedAt != null) {
+            KeyValueRow(Strings.SHIFT_RUNNING, Format.time(shiftStartedAt, zone))
+            OutlinedButton(onClick = onEndShift, modifier = Modifier.fillMaxWidth()) {
+                Text(Strings.END_SHIFT)
+            }
+        } else {
+            OutlinedButton(onClick = onStartShift, modifier = Modifier.fillMaxWidth()) {
+                Text(Strings.START_SHIFT)
+            }
+        }
+        Button(onClick = onRecordOffer, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Text(Strings.RECORD_OFFER)
+        }
+        OutlinedButton(onClick = onAddFuel, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.LocalGasStation, contentDescription = null)
+            Text(Strings.ADD_FUEL)
+        }
+    }
+}
+
+/** Shows what came of a write, and offers the undo when there is one. */
+internal suspend fun report(host: SnackbarHostState, outcome: WriteOutcome) {
+    when (outcome) {
+        is WriteOutcome.Saved -> {
+            val undo = outcome.undo
+            if (undo == null) {
+                host.showSnackbar(outcome.message)
+            } else {
+                val result = host.showSnackbar(
+                    message = outcome.message,
+                    actionLabel = Strings.UNDO,
+                    withDismissAction = true,
+                )
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    undo()
+                }
+            }
+        }
+        is WriteOutcome.Refused -> host.showSnackbar(outcome.message)
+        is WriteOutcome.Failed -> host.showSnackbar(outcome.message)
+    }
+}

@@ -1,0 +1,238 @@
+# Using DriverLedger
+
+## The short version
+
+1. **Record offers as they come in.** Platform, pay, claimed miles, and what
+   you decided. Ten seconds. The pay and mileage can be filled in later.
+2. **Add every fill-up**, with the pump price, the quantity and the odometer.
+   Tick "filled the tank right up" when you did.
+3. **Set your running costs once**, under Setup.
+4. **Look at Today** to see what you actually kept.
+5. **Export a spreadsheet** now and then. That is your only backup.
+
+---
+
+## What the app is for
+
+A delivery offer says "$7.25, 4.2 miles". By the time you have finished it, you
+have driven 5.8 miles, waited eleven minutes, burned sixty cents of fuel and
+put wear on a car that costs you something every mile. The $7.25 was never the
+number that mattered.
+
+DriverLedger records the offer, records what actually happened, and does that
+arithmetic. The figure it leads with is **what you kept**.
+
+It also records the offers you turn down, which is how you find out whether a
+platform's offers are getting worse and whether declining more is working.
+
+## The four tabs
+
+### Today
+
+The glance screen. Pick a period — today, this week, this month, all time — and
+see:
+
+- **Kept after costs** — the big number. What was left after fuel and running
+  costs.
+- **Where it went** — offered pay, what was actually paid, split into base, tips
+  and bonuses, then every cost taken off it, down to the same figure.
+- **What that works out to** — an hour, a mile, trips, offers taken, miles
+  driven, and how much further the trips were than the offers claimed.
+- **Right now** — start or end a shift, record an offer, add fuel.
+
+A period with no records shows zeroes under its own name. It never shows
+another period's takings.
+
+### Records
+
+Every offer and trip, newest first, each with its own figures. Filters: all,
+finished, declined, and **needs filling in** — the trips the app could not fully
+work out, usually because the pay or the mileage has not been entered yet.
+
+Tap any record to edit or delete it.
+
+### Fuel
+
+Every receipt, and what each one taught the app about your car. At the top: your
+measured miles per gallon and how many stretches of driving it has been able to
+measure. Each receipt shows the miles since the last full tank, the economy
+measured across it, and the fuel cost per mile that came out.
+
+### Setup
+
+Running costs, your data (export, import, delete everything), and a plain note
+about why there is no automatic sync.
+
+---
+
+## Recording an offer
+
+**Platform**, **when the offer came in**, and **pay offered** are what matter at
+the time. Everything else can wait.
+
+**What happened**: Finished, Declined, Cancelled, or Not decided. Choose
+Declined and the app stops asking about pay — a declined offer earns nothing and
+costs nothing, but it still counts towards your acceptance rate.
+
+**What it really paid** appears only for trips you took:
+
+- **Base pay received** — what the platform paid, before tips.
+- **Tip** — often different from what the offer suggested.
+- **Bonus or promotion** — peak pay, challenges, and the rest.
+- **Miles you actually drove** — including the drive to the pickup. This is the
+  one number that most changes what a trip was worth.
+- **When you finished** — gives the app your real hourly rate.
+
+**Leave anything you do not know.** A blank field stays unknown; it does not
+become a zero. Trips with gaps show up under "Needs filling in" so you can
+come back to them.
+
+The form opens with the platform and the vehicle you used last time. It never
+pre-fills pay or mileage, because a wrong number that looks right is worse than
+an empty box.
+
+## Adding fuel
+
+**Price on the pump**, **how much went in**, and **odometer now** are all
+required, because without all three the receipt teaches the app nothing.
+
+Enter the pump price exactly as shown, tenths of a cent included: `3.459`, not
+`3.46`. Those tenths are kept.
+
+**Filled the tank right up** matters more than it looks. Fuel economy can only
+be measured between two *full* tanks — the fuel that fills the tank back up is
+the fuel that was burned getting there. Turn the switch off for a part fill and
+the app will leave that stretch out of its measurement instead of producing a
+wrong figure.
+
+**Receipt total** is optional. Leave it blank and the app works it out from
+price times quantity. Enter it and the app uses your number, because pumps
+round their own way and a reconciled total should match the paper.
+
+**Paid with** is a label you choose: "Visa ...4821", "Fuel card", "Cash". The
+app refuses anything that looks like a full card number. It does not store card
+details and has no way to use one.
+
+### When will it know my real fuel economy?
+
+After **two full fill-ups**. The first sets a starting odometer; the second
+closes off a measured stretch. Until then, every trip says it is using the
+figure you entered rather than one it measured.
+
+## Shifts
+
+Tap **Start shift** when you log on, **End shift** when you log off.
+
+This changes the hourly figure, and it is the honest version. Without a shift,
+the app can only count time spent on trips, which ignores every minute spent
+waiting for an offer. With one, your hourly rate is earnings over time you were
+actually working — a lower number, and the true one. Every screen says which
+basis it used.
+
+## Running costs
+
+Fuel is measured from your receipts and is not here. These are the costs that
+do not announce themselves:
+
+| Kind | Examples |
+| --- | --- |
+| For every mile | tyres, servicing, the value the car loses |
+| For every hour | phone and data |
+| For every trip | bags, a hot pouch, a parking habit |
+| Standing charge | insurance, a monthly bill you owe whether you drive or not |
+
+The app starts with placeholders labelled "edit me", and the insurance one is
+set to zero. **Change them to your own numbers.** A figure invented by an app
+is not evidence.
+
+Each cost can be dated, which keeps your history true: when insurance goes up
+in March, end the old one in February and start a new one, and January's profit
+does not silently change.
+
+### Why does a standing charge share keep changing?
+
+Insurance for November costs what it costs whether the month is over or not, so
+the app shares the whole month's bill across that month's trips. Early in the
+month there are few trips to share it between, so each one carries a big share;
+as the month fills up each share settles down.
+
+That is why the app shows two figures. **Net before standing charges** depends
+only on that trip and never moves — judge an offer by that one. **Net profit**
+includes the share, and is the honest whole-period number.
+
+## Exporting
+
+**Setup → Your data → Export.** Choose where to save. You get one spreadsheet
+with ten sheets: every trip, every receipt, shift totals, daily, weekly and
+monthly totals, which platform pays best, your cost rules, your vehicles, and a
+sheet explaining in plain words how every figure was worked out.
+
+It opens in Excel, Google Sheets, LibreOffice and Numbers. Money is real
+numbers, dates are real dates, percentages are real percentages — sort it,
+filter it, build your own formulas on it.
+
+**This is your backup.** There is no cloud copy: your earnings are not sent to
+anyone's servers, not even your own Google account. Export somewhere that is
+itself backed up, regularly.
+
+## Importing
+
+If a platform lets you download your own trips as a CSV, **Setup → Your data →
+Import** will read it.
+
+Choose the file, and the app shows you the column headings it found. Point each
+one at the right field. Then press **See what it reads** — you get a count of
+rows read, rows understood, rows skipped, and the reason for each skip, with
+line numbers. **Nothing is saved until you press Save.**
+
+A row the app cannot read is skipped and reported, never guessed at. The rest
+still import.
+
+## Correcting and deleting
+
+Tap a record, change it, save. Totals update immediately.
+
+Delete from the record's own screen. You get a confirmation that says what will
+happen, and afterwards an **Undo** on the message at the bottom of the screen.
+A deleted trip comes straight out of every total, and its share of any standing
+charge goes back to the remaining trips rather than being lost.
+
+**Setup → Your data → Delete every record** wipes all trips, fuel purchases and
+shifts for good. Your platforms, vehicles and cost settings are kept. Export
+first.
+
+## When the app says it does not know
+
+Deliberate, and worth reading rather than dismissing:
+
+| Message | What to do |
+| --- | --- |
+| "No mileage recorded, so distance costs are not included." | Add the mileage; this is the biggest single cost. |
+| "Actual mileage not recorded, so the offer's figure was used." | Offers usually understate the distance, so your costs are being under-counted. |
+| "Not enough fuel receipts yet to work out a fuel cost." | Add fill-ups with odometer readings. Two full tanks and it can measure. |
+| "Pay has not been entered for this trip yet." | The trip is counted as earning nothing. |
+| "No start and finish time, so hourly costs are not included." | Add the times for a real hourly figure. |
+| A dash instead of a number | The app cannot work that figure out — usually dividing by no miles or no hours. A dash rather than a zero, because zero would look like a fact. |
+
+## Why there is no automatic sync
+
+No delivery platform offers drivers a documented, authorised way for an app to
+read their trips. Apps that claim to sync are reading your screen through an
+accessibility service, holding your platform password, or inferring from
+notifications. All three are fragile, break whenever the platform changes its
+app, and put your account at risk.
+
+DriverLedger does none of it. It has no internet permission at all, so it
+cannot contact a platform even by accident. Typing an offer takes a few
+seconds, and importing a file you downloaded yourself does the rest.
+
+If a platform ever publishes a real driver API, that is the day this changes.
+
+## Where your data lives
+
+In one database file in the app's private storage on your phone. No account, no
+sign-in, no server. Cloud backup is deliberately off, so your earnings are not
+copied to a Google account. Device-to-device transfer is on, so setting up a
+new phone from your old one brings them across.
+
+Uninstalling the app deletes everything. Export first.

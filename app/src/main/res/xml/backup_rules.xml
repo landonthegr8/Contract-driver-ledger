@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 and earlier, which cannot tell a cloud backup from a
+  device-to-device transfer. Where the difference cannot be expressed,
+  nothing is backed up: the records stay on the phone.
+-->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
+</full-backup-content>

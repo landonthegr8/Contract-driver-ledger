@@ -1,0 +1,140 @@
+name: Build and test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # The calculations, on their own.
+  #
+  # This job needs no Android SDK, so it is quick and it is the one that proves
+  # the money arithmetic. If this is green, every figure the app shows has been
+  # checked. It runs first and independently so that an Android toolchain
+  # problem can never be mistaken for a problem with the numbers.
+  # ---------------------------------------------------------------------------
+  core:
+    name: Calculations (no Android SDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the calculation test suite
+        run: ./gradlew :core:test -Pandroid=false --no-daemon --stacktrace
+
+      - name: Regenerate the sample export
+        run: ./gradlew :core:exportDemo -Pandroid=false --no-daemon
+
+      # A second, completely unrelated implementation reads the spreadsheet
+      # back. The app writes .xlsx with its own code and no library, so if its
+      # writer and openpyxl ever disagree, the app is the one that is wrong.
+      - name: Verify the exported workbook with openpyxl
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check openpyxl
+          python3 tools/verify_export.py samples/driverledger-sample-export.xlsx
+
+      # The export is byte-reproducible on purpose, so this catches a change in
+      # the numbers that nobody meant to make.
+      - name: Check the committed sample export still matches the code
+        run: |
+          if ! git diff --quiet -- samples/driverledger-sample-export.xlsx; then
+            echo "::error::The committed sample export no longer matches what the code produces."
+            echo "If the change was intended, run './gradlew :core:exportDemo' and commit the result."
+            git diff --stat -- samples/driverledger-sample-export.xlsx
+            exit 1
+          fi
+          echo "Sample export is unchanged."
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-test-report
+          path: core/build/reports/tests/test
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------
+  # The Android app.
+  #
+  # Needs the Android SDK and the Android Gradle plugin, both of which come
+  # from Google's servers. This job is the first place the Android half of the
+  # build is exercised: see docs/SETUP.md, "What has and has not been built".
+  # ---------------------------------------------------------------------------
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    needs: core
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Static analysis
+        run: ./gradlew :app:lintDebug -Pandroid=true --no-daemon --stacktrace
+
+      - name: App unit tests
+        run: ./gradlew :app:testDebugUnitTest -Pandroid=true --no-daemon --stacktrace
+
+      - name: Assemble the debug app
+        run: ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace
+
+      - name: Inspect what was built
+        run: |
+          set -eu
+          apk=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          echo "Built: $apk"
+          ls -l "$apk"
+          # The one claim the app makes about itself that is worth verifying in
+          # CI: that it asks for no permissions at all.
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          echo "--- permissions declared in the built APK ---"
+          if "$aapt" dump badging "$apk" 2>/dev/null | grep -i "uses-permission"; then
+            echo "::error::The built app declares permissions. DriverLedger must declare none."
+            exit 1
+          else
+            echo "None, as intended."
+          fi
+
+      - name: Upload the debug app
+        uses: actions/upload-artifact@v4
+        with:
+          name: driverledger-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload the lint and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            app/build/reports
+          if-no-files-found: ignore

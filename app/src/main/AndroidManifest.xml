@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      DriverLedger declares NO permissions at all.
+
+      It has no INTERNET permission, so it cannot contact a delivery platform,
+      an analytics service or anything else even by accident. It has no
+      location permission: mileage is typed or read from the odometer, never
+      tracked. It has no storage permission either, because exporting goes
+      through the system file picker, which grants access to the one file the
+      driver chose and nothing else.
+
+      PermissionPolicyTest asserts this emptiness, so adding a permission
+      without meaning to will fail the build rather than ship quietly.
+    -->
+
+    <application
+        android:name=".DriverLedgerApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.DriverLedger">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|fontScale"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.DriverLedger">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

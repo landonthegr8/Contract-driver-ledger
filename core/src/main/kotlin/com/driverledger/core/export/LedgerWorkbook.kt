@@ -1,0 +1,445 @@
+package com.driverledger.core.export
+
+import com.driverledger.core.calc.CalculatedTrip
+import com.driverledger.core.calc.FuelCostSource
+import com.driverledger.core.calc.Ledger
+import com.driverledger.core.calc.PeriodGranularity
+import com.driverledger.core.calc.Summary
+import com.driverledger.core.calc.displayMpg
+import com.driverledger.core.model.CostBasis
+import com.driverledger.core.model.CostRule
+import com.driverledger.core.money.Money
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * Turns a calculated [Ledger] into a workbook.
+ *
+ * Every figure here comes from the ledger. Nothing is recalculated for the
+ * export, so a number in the spreadsheet cannot drift from the number on the
+ * dashboard — they are the same value, formatted twice.
+ *
+ * Both the recorded values and the derived ones are exported, side by side.
+ * That is deliberate: a driver who later disagrees with the app's arithmetic,
+ * or an accountant who wants to redo it, has every input in the file.
+ */
+object LedgerWorkbook {
+
+    /** Column widths that make the sheets readable without dragging anything. */
+    private const val NARROW = 11
+    private const val NORMAL = 14
+    private const val WIDE = 22
+    private const val VERY_WIDE = 40
+
+    fun build(ledger: Ledger, generatedAt: Instant = Instant.now()): Workbook {
+        val zone = ledger.zone
+        return Workbook(
+            sheets = listOfNotNull(
+                tripsSheet(ledger, zone),
+                fuelSheet(ledger, zone),
+                shiftsSheet(ledger),
+                summarySheet("Daily", ledger.byPeriod(PeriodGranularity.DAY)),
+                summarySheet("Weekly", ledger.byPeriod(PeriodGranularity.WEEK)),
+                summarySheet("Monthly", ledger.byPeriod(PeriodGranularity.MONTH)),
+                serviceSheet(ledger),
+                costRulesSheet(ledger),
+                vehiclesSheet(ledger),
+                methodSheet(ledger, generatedAt, zone),
+            )
+        )
+    }
+
+    // ---- trips --------------------------------------------------------------
+
+    private val TRIP_COLUMNS = listOf(
+        Column("Trip id", WIDE),
+        Column("Service", NORMAL),
+        Column("Status", NARROW),
+        Column("Offered at", WIDE),
+        Column("Offered at (UTC, ISO 8601)", WIDE),
+        Column("Accepted at", WIDE),
+        Column("Started at", WIDE),
+        Column("Completed at", WIDE),
+        Column("Offered pay", NORMAL),
+        Column("Base pay", NORMAL),
+        Column("Tips", NARROW),
+        Column("Incentives", NORMAL),
+        Column("Gross earnings", NORMAL),
+        Column("Pay vs offer", NORMAL),
+        Column("Offer-stated miles", NORMAL),
+        Column("Actual miles", NORMAL),
+        Column("Miles over offer", NORMAL),
+        Column("Miles used for costs", NORMAL),
+        Column("Mileage source", NORMAL),
+        Column("Minutes on trip", NORMAL),
+        Column("Vehicle", NORMAL),
+        Column("Fuel cost", NORMAL),
+        Column("Fuel $/mile", NORMAL),
+        Column("Fuel basis", WIDE),
+        Column("Measured mpg used", NORMAL),
+        Column("Other direct costs", NORMAL),
+        Column("Direct costs total", NORMAL),
+        Column("Standing charge share", NORMAL),
+        Column("Total overhead", NORMAL),
+        Column("Net before standing", NORMAL),
+        Column("Net profit", NORMAL),
+        Column("Net margin", NARROW),
+        Column("Net $/mile", NORMAL),
+        Column("Net $/hour", NORMAL),
+        Column("Shift id", WIDE),
+        Column("Notes", VERY_WIDE),
+        Column("Warnings", VERY_WIDE),
+    )
+
+    private fun tripsSheet(ledger: Ledger, zone: ZoneId): Sheet {
+        val rows = ledger.trips.map { calculated -> tripRow(ledger, calculated, zone) }
+        return Sheet(name = "Trips", columns = TRIP_COLUMNS, rows = rows)
+    }
+
+    private fun tripRow(ledger: Ledger, calculated: CalculatedTrip, zone: ZoneId): List<Cell> {
+        val trip = calculated.trip
+        val economics = calculated.economics
+        val otherDirect = economics.costLines
+            .filter { it.ruleId != null }
+            .fold(Money.ZERO) { acc, line -> acc + line.amount }
+
+        return listOf(
+            Cell.text(trip.id),
+            Cell.text(ledger.serviceName(trip.serviceId)),
+            Cell.text(trip.status.name),
+            Cell.dateTime(local(trip.offeredAt, zone)),
+            Cell.text(trip.offeredAt.toString()),
+            Cell.dateTime(local(trip.acceptedAt, zone)),
+            Cell.dateTime(local(trip.startedAt, zone)),
+            Cell.dateTime(local(trip.completedAt, zone)),
+            Cell.money(trip.offeredPay),
+            Cell.money(trip.basePay),
+            Cell.money(trip.tips),
+            Cell.money(trip.incentives),
+            Cell.money(economics.grossEarnings),
+            Cell.money(economics.payVersusOffer),
+            Cell.miles(trip.offeredMiles),
+            Cell.miles(trip.actualMiles),
+            Cell.miles(economics.mileageVariance),
+            Cell.miles(economics.billableMiles),
+            Cell.text(economics.mileageSource.name),
+            Cell.integer(economics.duration?.toMinutes()?.toInt()),
+            Cell.text(ledger.vehicleLabel(trip.vehicleId)),
+            Cell.money(economics.fuelCost),
+            if (economics.fuelRate.source == FuelCostSource.UNAVAILABLE) {
+                Cell.Blank
+            } else {
+                Cell.decimal(economics.fuelRate.costPerMile.toBigDecimal(4), CellStyle.RATE_PER_MILE)
+            },
+            Cell.text(fuelBasisLabel(economics.fuelRate.source)),
+            Cell.decimal(economics.fuelRate.efficiency?.displayMpg(2), CellStyle.DECIMAL_3),
+            Cell.money(otherDirect),
+            Cell.money(economics.directCosts),
+            Cell.money(economics.standingCharges),
+            Cell.money(economics.totalOverhead),
+            Cell.money(economics.netProfitBeforeStandingCharges),
+            Cell.money(economics.netProfit),
+            Cell.percent(economics.netMargin),
+            Cell.decimal(economics.netPerMile?.toBigDecimal(4), CellStyle.RATE_PER_MILE),
+            Cell.decimal(economics.netPerHour?.toBigDecimal(2), CellStyle.MONEY),
+            Cell.text(trip.shiftId),
+            Cell.text(trip.notes),
+            Cell.text(economics.warnings.joinToString(" ") { it.message }.ifEmpty { null }),
+        )
+    }
+
+    private fun fuelBasisLabel(source: FuelCostSource): String = when (source) {
+        FuelCostSource.MEASURED_INTERVAL -> "Measured between two fill-ups"
+        FuelCostSource.ROLLING_AVERAGE -> "Vehicle rolling average"
+        FuelCostSource.STATED_EFFICIENCY -> "Efficiency you entered"
+        FuelCostSource.UNAVAILABLE -> "Not enough information"
+    }
+
+    // ---- fuel ---------------------------------------------------------------
+
+    private val FUEL_COLUMNS = listOf(
+        Column("Purchase id", WIDE),
+        Column("Vehicle", NORMAL),
+        Column("Purchased at", WIDE),
+        Column("Purchased at (UTC, ISO 8601)", WIDE),
+        Column("Price per unit", NORMAL),
+        Column("Quantity", NARROW),
+        Column("Receipt total entered", NORMAL),
+        Column("Total used", NORMAL),
+        Column("Odometer", NORMAL),
+        Column("Filled tank", NARROW),
+        Column("Payment label", WIDE),
+        Column("Miles since last fill", NORMAL),
+        Column("Measured mpg", NORMAL),
+        Column("Fuel $/mile", NORMAL),
+        Column("Notes", VERY_WIDE),
+    )
+
+    private fun fuelSheet(ledger: Ledger, zone: ZoneId): Sheet {
+        val intervalsByEnd = ledger.fuelModels.values
+            .flatMap { it.intervals }
+            .associateBy { it.toPurchaseId }
+
+        val rows = ledger.fuelPurchases
+            .sortedByDescending { it.purchasedAt }
+            .map { purchase ->
+                val interval = intervalsByEnd[purchase.id]
+                listOf(
+                    Cell.text(purchase.id),
+                    Cell.text(ledger.vehicleLabel(purchase.vehicleId)),
+                    Cell.dateTime(local(purchase.purchasedAt, zone)),
+                    Cell.text(purchase.purchasedAt.toString()),
+                    Cell.decimal(purchase.pricePerUnit.toBigDecimal(3), CellStyle.RATE_PER_GALLON),
+                    Cell.gallons(purchase.volume),
+                    Cell.money(purchase.recordedTotal),
+                    Cell.money(purchase.total),
+                    Cell.miles(purchase.odometer),
+                    Cell.Flag(purchase.filledTank),
+                    Cell.text(purchase.cleanPaymentLabel),
+                    Cell.miles(interval?.distance),
+                    Cell.decimal(interval?.efficiency?.displayMpg(2), CellStyle.DECIMAL_3),
+                    Cell.decimal(interval?.costPerMile?.toBigDecimal(4), CellStyle.RATE_PER_MILE),
+                    Cell.text(purchase.notes),
+                )
+            }
+        return Sheet(name = "Fuel", columns = FUEL_COLUMNS, rows = rows)
+    }
+
+    // ---- shifts and summaries ----------------------------------------------
+
+    private val SUMMARY_COLUMNS = listOf(
+        Column("Period", WIDE),
+        Column("Accepted", NARROW),
+        Column("Declined", NARROW),
+        Column("Completed", NARROW),
+        Column("Cancelled", NARROW),
+        Column("Acceptance rate", NORMAL),
+        Column("Offered pay", NORMAL),
+        Column("Base pay", NORMAL),
+        Column("Tips", NARROW),
+        Column("Incentives", NORMAL),
+        Column("Gross earnings", NORMAL),
+        Column("Fuel cost", NORMAL),
+        Column("Direct costs", NORMAL),
+        Column("Standing charges", NORMAL),
+        Column("Total overhead", NORMAL),
+        Column("Net profit", NORMAL),
+        Column("Net margin", NARROW),
+        Column("Actual miles", NORMAL),
+        Column("Offer-stated miles", NORMAL),
+        Column("Miles over offer", NORMAL),
+        Column("Hours counted", NORMAL),
+        Column("Hours basis", NORMAL),
+        Column("Net $/hour", NORMAL),
+        Column("Net $/mile", NORMAL),
+        Column("Net per trip", NORMAL),
+    )
+
+    private fun summaryRow(summary: Summary, label: String = summary.label): List<Cell> = listOf(
+        Cell.text(label),
+        Cell.integer(summary.acceptedCount),
+        Cell.integer(summary.declinedCount),
+        Cell.integer(summary.completedCount),
+        Cell.integer(summary.cancelledCount),
+        Cell.percent(summary.acceptanceRate),
+        Cell.money(summary.offeredPay),
+        Cell.money(summary.basePay),
+        Cell.money(summary.tips),
+        Cell.money(summary.incentives),
+        Cell.money(summary.grossEarnings),
+        Cell.money(summary.fuelCost),
+        Cell.money(summary.directCosts),
+        Cell.money(summary.standingCharges),
+        Cell.money(summary.totalOverhead),
+        Cell.money(summary.netProfit),
+        Cell.percent(summary.netMargin),
+        Cell.miles(summary.actualMiles),
+        Cell.miles(summary.offerStatedMiles),
+        Cell.miles(summary.mileageVariance),
+        Cell.decimal(
+            summary.hourlyWindow?.let { window ->
+                java.math.BigDecimal.valueOf(window.seconds)
+                    .divide(java.math.BigDecimal.valueOf(3_600L), 2, java.math.RoundingMode.HALF_UP)
+            },
+            CellStyle.DECIMAL_3,
+        ),
+        Cell.text(summary.hourlyBasis.name),
+        Cell.decimal(summary.netPerHour?.toBigDecimal(2), CellStyle.MONEY),
+        Cell.decimal(summary.netPerMile?.toBigDecimal(4), CellStyle.RATE_PER_MILE),
+        Cell.money(summary.netPerTrip),
+    )
+
+    private fun summarySheet(name: String, summaries: List<Summary>): Sheet =
+        Sheet(name = name, columns = SUMMARY_COLUMNS, rows = summaries.map { summaryRow(it) })
+
+    private fun shiftsSheet(ledger: Ledger): Sheet {
+        val columns = listOf(Column("Shift id", WIDE), Column("Started", WIDE), Column("Ended", WIDE)) +
+            SUMMARY_COLUMNS
+        val zone = ledger.zone
+        val rows = ledger.shiftSummaries().map { (shift, summary) ->
+            listOf(
+                Cell.text(shift.id),
+                Cell.dateTime(local(shift.startedAt, zone)),
+                Cell.dateTime(local(shift.endedAt, zone)),
+            ) + summaryRow(summary, shift.label ?: "Shift")
+        }
+        return Sheet(name = "Shifts", columns = columns, rows = rows)
+    }
+
+    private fun serviceSheet(ledger: Ledger): Sheet {
+        val rows = ledger.byService()
+            .entries
+            .sortedByDescending { it.value.netProfit.cents }
+            .map { (serviceId, summary) -> summaryRow(summary, ledger.serviceName(serviceId)) }
+        return Sheet(name = "By service", columns = SUMMARY_COLUMNS, rows = rows)
+    }
+
+    // ---- configuration ------------------------------------------------------
+
+    private fun costRulesSheet(ledger: Ledger): Sheet {
+        val columns = listOf(
+            Column("Rule id", WIDE),
+            Column("Label", WIDE),
+            Column("Charged", NORMAL),
+            Column("Amount", NORMAL),
+            Column("Period", NARROW),
+            Column("Shared out by", NORMAL),
+            Column("In force from", NORMAL),
+            Column("In force to", NORMAL),
+            Column("Vehicle", NORMAL),
+            Column("Active", NARROW),
+        )
+        val rows = ledger.costRules.map { rule ->
+            listOf(
+                Cell.text(rule.id),
+                Cell.text(rule.label),
+                Cell.text(basisLabel(rule)),
+                amountCell(rule),
+                Cell.text(rule.period?.name),
+                Cell.text(if (rule.basis == CostBasis.FIXED_PER_PERIOD) rule.allocation.name else null),
+                Cell.text(rule.effectiveFrom?.toString()),
+                Cell.text(rule.effectiveTo?.toString()),
+                Cell.text(ledger.vehicleLabel(rule.vehicleId) ?: "All vehicles"),
+                Cell.Flag(rule.active),
+            )
+        }
+        return Sheet(name = "Operating costs", columns = columns, rows = rows)
+    }
+
+    private fun basisLabel(rule: CostRule): String = when (rule.basis) {
+        CostBasis.PER_MILE -> "For every mile"
+        CostBasis.PER_HOUR -> "For every hour"
+        CostBasis.PER_TRIP -> "For every trip"
+        CostBasis.FIXED_PER_PERIOD -> "Standing charge"
+    }
+
+    private fun amountCell(rule: CostRule): Cell = when (rule.basis) {
+        CostBasis.PER_MILE ->
+            Cell.decimal(rule.perMile?.toBigDecimal(4), CellStyle.RATE_PER_MILE)
+        CostBasis.PER_HOUR ->
+            Cell.decimal(rule.perHour?.toBigDecimal(2), CellStyle.MONEY)
+        CostBasis.PER_TRIP -> Cell.money(rule.perTrip)
+        CostBasis.FIXED_PER_PERIOD -> Cell.money(rule.fixedAmount)
+    }
+
+    private fun vehiclesSheet(ledger: Ledger): Sheet {
+        val columns = listOf(
+            Column("Vehicle id", WIDE),
+            Column("Label", NORMAL),
+            Column("Fuel unit", NORMAL),
+            Column("Efficiency you entered", NORMAL),
+            Column("Measured rolling mpg", NORMAL),
+            Column("Usable fill-up intervals", NORMAL),
+            Column("Default", NARROW),
+            Column("Active", NARROW),
+        )
+        val rows = ledger.vehicles.map { vehicle ->
+            val model = ledger.fuelModels[vehicle.id]
+            listOf(
+                Cell.text(vehicle.id),
+                Cell.text(vehicle.label),
+                Cell.text(vehicle.fuelUnit.label),
+                Cell.decimal(vehicle.nominalEfficiency?.displayMpg(2), CellStyle.DECIMAL_3),
+                Cell.decimal(model?.rollingEfficiency?.displayMpg(2), CellStyle.DECIMAL_3),
+                Cell.integer(model?.intervals?.size ?: 0),
+                Cell.Flag(vehicle.isDefault),
+                Cell.Flag(vehicle.active),
+            )
+        }
+        return Sheet(name = "Vehicles", columns = columns, rows = rows)
+    }
+
+    // ---- the method ---------------------------------------------------------
+
+    /**
+     * A sheet explaining, in the file itself, how every figure was produced.
+     *
+     * This exists because an export outlives the app that made it. A year
+     * later, looking at a spreadsheet on a laptop, the driver should not have
+     * to remember what "standing charge share" meant.
+     */
+    private fun methodSheet(ledger: Ledger, generatedAt: Instant, zone: ZoneId): Sheet {
+        val columns = listOf(Column("Item", WIDE), Column("How it was worked out", 90))
+        val overall = ledger.overall()
+        val notes = listOf(
+            "Exported" to local(generatedAt, zone).toString() + " (" + zone.id + ")",
+            "Time zone" to "All dates and times are local to " + zone.id +
+                ". The ISO 8601 columns are the same moments in UTC, exact to the second.",
+            "Money" to "Held as whole cents, never as a decimal fraction. Rounding happens " +
+                "only when a rate is multiplied by a quantity, and always half up.",
+            "Mileage" to "Held to thousandths of a mile.",
+            "Miles used for costs" to "The actual mileage recorded for the trip. When that is " +
+                "missing, the mileage the platform stated in the offer is used instead, and the " +
+                "Mileage source column says OFFER_STATED.",
+            "Fuel cost per mile" to "Worked out in this order, and the Fuel basis column says " +
+                "which was used: (1) measured between the two fill-ups that bracket the trip, " +
+                "as the distance between their odometer readings divided by the fuel bought at " +
+                "the end of it; (2) the vehicle's rolling average, being total measured miles " +
+                "over total measured fuel, priced at the latest pump price at or before the " +
+                "trip; (3) the efficiency you entered for the vehicle, at that same price; " +
+                "(4) nothing at all, in which case fuel cost is left out and the trip carries a " +
+                "warning. A fill-up is only used for measurement when both it and the one " +
+                "before it filled the tank right up.",
+            "Rolling average mpg" to "Total miles divided by total gallons, not the average of " +
+                "the per-tank figures. Averaging mpg figures over-weights short tanks.",
+            "Direct costs" to "Fuel, plus every per-mile, per-hour and per-trip operating cost " +
+                "in force on the day of the trip for that vehicle.",
+            "Standing charge share" to "A standing charge such as insurance is shared across " +
+                "the trips in its own period, by miles, by time or by trip count as configured. " +
+                "The whole period's amount is shared out even when the period has not finished, " +
+                "so a share settles downwards as more trips are recorded. The shares always add " +
+                "up to exactly the charge.",
+            "Net before standing" to "Gross earnings less direct costs. This figure depends only " +
+                "on the trip itself and never changes.",
+            "Net profit" to "Gross earnings less direct costs and less the standing charge share.",
+            "Which trips count" to "COMPLETED and CANCELLED trips contribute earnings, mileage " +
+                "and costs; a cancelled order is often part-paid and its miles were really " +
+                "driven. OFFERED and DECLINED records contribute nothing but are counted in the " +
+                "acceptance rate. ACCEPTED trips are still in progress.",
+            "Acceptance rate" to "Accepted offers divided by offers you decided on. Offers " +
+                "recorded but not yet acted on are left out of both sides.",
+            "Hours counted" to "Recorded shift time when shifts exist, which includes waiting " +
+                "time; otherwise the time spent on trips. The Hours basis column says which.",
+            "Deleted records" to "Left out of every figure here. Deleting a record gives its " +
+                "share of any standing charge back to the remaining trips.",
+            "Totals in this file" to "Across everything exported: gross " +
+                overall.grossEarnings.toPlainString() + ", overhead " +
+                overall.totalOverhead.toPlainString() + ", net " +
+                overall.netProfit.toPlainString() + ", over " +
+                overall.actualMiles.toPlainString() + " recorded miles.",
+            "Integrations" to "None. DriverLedger has no network access and never contacts a " +
+                "delivery platform. Every figure here comes from what was entered on the phone " +
+                "or imported from a file you chose.",
+        )
+        return Sheet(
+            name = "How numbers were worked out",
+            columns = columns,
+            rows = notes.map { (item, detail) -> listOf(Cell.text(item), Cell.text(detail)) },
+            autoFilter = false,
+        )
+    }
+
+    private fun local(moment: Instant?, zone: ZoneId): LocalDateTime? =
+        moment?.atZone(zone)?.toLocalDateTime()
+}

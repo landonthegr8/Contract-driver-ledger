@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Only the name lives here, because the manifest needs it as a resource.
+      Every other piece of wording is in ui/Strings.kt, as Kotlin constants.
+
+      That is a deliberate choice for a single-language app: Compose reads the
+      constants directly, the compiler catches a typo in a name, and all the
+      wording a driver reads sits in one file that can be read end to end.
+      Adding a second language means moving that file into strings.xml, which
+      is mechanical. It is recorded in docs/ARCHITECTURE.md so it is a
+      decision rather than an oversight.
+    -->
+    <string name="app_name">DriverLedger</string>
+</resources>

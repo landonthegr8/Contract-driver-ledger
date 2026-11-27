@@ -1,0 +1,83 @@
+# Version catalogue.
+#
+# Provenance of every version below. All checks made 2026-11-27.
+#
+# VERIFIED BY BUILDING, in this repository, on Gradle 9.9.2:
+#   kotlin 2.2.21        :core compiles and all its tests pass
+#   junit                the :core test suite runs
+#
+# VERIFIED TO EXIST on Maven Central (repo.maven.apache.org metadata):
+#   kotlin 2.2.21, its compose-compiler-gradle-plugin, and ksp 2.2.21-2.0.5
+#   (the last KSP release that still names its Kotlin version; KSP 2.3.x
+#   dropped the Kotlin prefix, so an exactly matched pair is used instead)
+#
+# VERIFIED FROM OFFICIAL DOCUMENTATION but NOT resolved or built here,
+# because dl.google.com is blocked in the environment this was authored in:
+#   agp 9.5.1            developer.android.com/build/releases/gradle-plugin:
+#                        "maximum API level that AGP 9.5 supports is API level 37",
+#                        minimum Gradle 9.6.0, SDK Build Tools 36.0.0, JDK 17.
+#                        AGP 9.0-9.5 require Kotlin Gradle plugin >= 2.2.10,
+#                        and align KGP to the Kotlin plugin declared here.
+#   compileSdk/targetSdk developer.android.com/google/play/requirements/target-sdk:
+#     37                 since 31 August 2026 new apps must target API 36 or
+#                        higher. 37 is the current stable level, so this
+#                        exceeds the requirement rather than just meeting it.
+#   room, composeBom     the version numbers printed on their own release pages
+#                        at developer.android.com.
+#
+# The androidx, AGP and Room artifacts are resolved for the first time by the
+# GitHub Actions workflow. See docs/SETUP.md, "What has and has not been built".
+
+[versions]
+kotlin = "2.2.21"
+agp = "9.5.1"
+junit = "6.1.3"
+
+compileSdk = "37"
+targetSdk = "37"
+minSdk = "26"
+buildTools = "36.0.0"
+
+androidxCore = "1.17.0"
+androidxActivity = "1.11.0"
+androidxLifecycle = "2.9.4"
+androidxNavigation = "2.9.5"
+composeBom = "2026.11.01"
+room = "2.8.5"
+desugar = "2.1.5"
+
+[libraries]
+# --- Android app module -----------------------------------------------------
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidxNavigation" }
+
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version = "1.3.0" }
+androidx-test-core = { module = "androidx.test:core", version = "1.7.0" }
+androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.16" }
+junit4 = { module = "junit:junit", version = "4.13.2" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-ksp = { id = "com.google.devtools.ksp", version = "2.2.21-2.0.5" }
+android-application = { id = "com.android.application", version.ref = "agp" }

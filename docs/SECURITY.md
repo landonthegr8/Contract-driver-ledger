@@ -1,0 +1,150 @@
+# Security and privacy
+
+What this app holds is a person's income, their working hours and their
+movements. This page states exactly what is kept, what is not, and where the
+promises stop.
+
+## The permissions
+
+**The app declares no Android permissions at all.** Not one.
+
+| Permission | Status | Consequence |
+| --- | --- | --- |
+| `INTERNET` | **not declared** | The app cannot make a network request. It cannot send records anywhere, contact a platform, or report analytics, even by mistake. |
+| Location | **not declared** | No tracking. Mileage is typed or read from the odometer. |
+| Storage | **not declared** | Exporting goes through the system file picker, which grants access to the one file the driver chose. |
+
+Two checks keep this true rather than aspirational:
+
+- `app/src/test/.../PermissionPolicyTest.kt` reads the **merged** manifest and
+  fails if any permission appears. Merged, because a library can quietly add
+  one.
+- The CI workflow runs `aapt2 dump badging` on the **built APK** and fails if it
+  declares any permission.
+
+## Where the data lives
+
+One SQLite file in the app's private storage, readable by no other app on a
+non-rooted device. No account, no sign-in, no server, no sync.
+
+## Backup, deliberately split in two
+
+| Route | Status | Why |
+| --- | --- | --- |
+| Cloud backup (Google account) | **excluded** | A driver's earnings are their own business and are not copied to anyone's servers, including their own cloud account, without them asking. |
+| Device-to-device transfer | **included** | Setting up a new phone from the old one is a direct move between two devices the driver holds. Losing a year of records to a broken screen is a real harm. |
+| Android 11 and earlier | **nothing backed up** | Those versions cannot tell the two apart, so the cautious reading wins. |
+
+Configured in `res/xml/data_extraction_rules.xml` and `res/xml/backup_rules.xml`.
+
+**The consequence is the driver's to manage: a lost or broken phone loses
+everything.** The app says so in the export screen and the manual, and the
+export is the backup.
+
+## Payment information
+
+There is **no** card number, expiry, security code or payment token column
+anywhere, and no payment processing in the app.
+
+The fuel form has a "paid with" label the driver chooses, because reconciling a
+statement needs to know which card a fill-up landed on. It is free text, so it
+is validated by `PaymentLabel`:
+
+- any run of **13 or more digits** is refused (the shortest real card number);
+- any run of **12 or more** that passes the **Luhn checksum** is refused;
+- the refusal names the problem and asks for the last four digits instead;
+- control characters are stripped; the label is capped at 40 characters.
+
+A mistyped card number fails Luhn but is still refused by the digit-run rule,
+because a mistyped card is still a card number.
+
+## Input validation
+
+Nothing invalid reaches storage. Model constructors refuse negative pay,
+negative distances, a shift that ends before it starts, a trip that finishes
+before it was accepted, a cost rule carrying the wrong kind of amount. The
+messages are written for a driver to read, because they are shown to one.
+
+Reading is separately defensive. A row that cannot be turned into a valid
+record raises a `StorageFailure` naming the record's id, so one damaged row
+names itself instead of blanking the dashboard. A read failure is never
+presented as an empty ledger.
+
+## Imports and exports
+
+Both go through the system file picker, so the app touches one file the driver
+chose and nothing else.
+
+An imported CSV is **untrusted input**. The reader follows RFC 4180 properly
+rather than splitting on commas, so a comma in an address or a line break in a
+note cannot shift every later field. A truncated quoted field is refused
+outright with nothing imported. Every row either parses or is reported with its
+line number and the reason; nothing is guessed. **Nothing is written until the
+driver sees the result and presses Save.**
+
+On the way out, every string is XML-escaped and characters XML cannot carry are
+dropped, so a stray control character in one note cannot make a whole workbook
+unopenable. There is a test that puts `\u0000`, `<script>`, quotes and
+apostrophes through a note and then parses the result as XML.
+
+The export is reported honestly: a broken stream — full disk, removed card,
+cancelled save — surfaces as a failure the driver is shown. A half-written file
+is never left looking like a backup.
+
+## Release signing
+
+No signing material is in this repository, and none ever should be.
+`.gitignore` refuses `*.jks`, `*.keystore`, `*.p12`, `*.pem` and
+`keystore.properties`.
+
+The release workflow reads four repository secrets, decodes the key into the
+runner's temporary directory with `umask 077`, and shreds it before the job
+ends even if an earlier step failed. The decoded key is never uploaded as an
+artifact. The workflow refuses to start if a secret is missing, and says which.
+
+`assembleRelease` on a machine with no signing material produces an **unsigned**
+app that Android will refuse to install, rather than failing the build. That is
+deliberate: the build works everywhere, but it cannot accidentally produce
+something installable and unsigned-looking-signed.
+
+## Supply chain
+
+`:core` has **no third-party runtime dependencies at all** — Kotlin stdlib and
+`java.base` only. The spreadsheet writer was written out rather than pulled in,
+which removes a multi-megabyte dependency from the attack surface as well as
+from the APK.
+
+`:app` depends only on AndroidX, Compose and Room.
+
+Every version is pinned in `gradle/libs.versions.toml`, with a comment
+recording how each was checked. The Gradle wrapper pins the distribution's
+SHA-256, and the committed wrapper jar matches the checksum Gradle publishes
+for 9.9.2 (`621008af…cdaf8`) — verified, not assumed.
+
+## Limits of these claims
+
+Stated plainly, because a security page that only lists strengths is not useful:
+
+- **The Android app has never been compiled.** Everything above about the
+  manifest, the backup rules and the permission tests is written and reviewed
+  but has not been exercised by a build. The permission checks exist precisely
+  because that verification is still owed. See the top of
+  [SETUP.md](SETUP.md).
+- **The database is not encrypted at rest.** It relies on Android's app
+  sandbox and on whole-device encryption, which is on by default on modern
+  Android. A rooted phone, or a device backup taken by someone with physical
+  access and the screen lock, can read it. SQLCipher would close that gap and
+  would add a dependency and a passphrase prompt; it has not been done.
+- **An exported spreadsheet is not protected.** Once the file is written it is
+  an ordinary file wherever the driver put it. Exporting to a cloud folder
+  sends it to that cloud.
+- **No independent security review has been done.** The claims here come from
+  reading the code, not from an audit.
+- **The no-permissions promise depends on it staying that way.** The two
+  automated checks exist to catch a regression, but they can only run once the
+  Android build does.
+
+## Reporting a problem
+
+Open an issue. Do not include real earnings data, a real payment label or an
+unredacted export.
