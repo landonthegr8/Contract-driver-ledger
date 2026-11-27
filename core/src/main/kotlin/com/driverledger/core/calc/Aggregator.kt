@@ -32,6 +32,7 @@ object Aggregator {
     fun forShift(
         shift: Shift,
         trips: List<CalculatedTrip>,
+        shiftEconomics: ShiftEconomics? = null,
         upTo: Instant? = null,
     ): Summary {
         val mine = trips.filter { it.trip.shiftId == shift.id }
@@ -44,6 +45,7 @@ object Aggregator {
             key = null,
             trips = mine,
             clockedTime = clocked,
+            shiftEconomics = listOfNotNull(shiftEconomics),
         )
     }
 
@@ -58,7 +60,7 @@ object Aggregator {
         trips: List<CalculatedTrip>,
         granularity: PeriodGranularity,
         zone: ZoneId,
-        shifts: List<Shift> = emptyList(),
+        shifts: List<CalculatedShift> = emptyList(),
     ): List<Summary> {
         if (granularity == PeriodGranularity.ALL_TIME) {
             return listOf(overall(trips, shifts))
@@ -66,20 +68,29 @@ object Aggregator {
         val grouped = trips.groupBy { calculated ->
             Periods.keyFor(Periods.dateOf(calculated.costingMoment, zone), granularity)
         }
-        val shiftTimeByPeriod = shifts
-            .asSequence()
-            .filter { !it.isDeleted }
-            .mapNotNull { shift -> shift.duration?.let { Periods.keyFor(Periods.dateOf(shift.startedAt, zone), granularity) to it } }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, durations) -> durations.fold(Duration.ZERO) { acc, d -> acc.plus(d) } }
+        // Shifts are bucketed by the day they STARTED, so a shift that runs
+        // past midnight stays whole rather than being split across two days.
+        val liveShifts = shifts.filter { !it.shift.isDeleted }
+        val shiftsByPeriod = liveShifts.groupBy { calculated ->
+            Periods.keyFor(Periods.dateOf(calculated.shift.startedAt, zone), granularity)
+        }
+        val shiftTimeByPeriod = shiftsByPeriod.mapValues { (_, inPeriod) ->
+            inPeriod.mapNotNull { it.shift.duration }
+                .fold(Duration.ZERO) { acc, d -> acc.plus(d) }
+                .takeIf { !it.isZero }
+        }
 
-        return grouped
-            .map { (key, inPeriod) ->
+        // A period can have shifts but no trips, or trips but no shifts, and
+        // both still have figures worth showing.
+        val keys = grouped.keys + shiftsByPeriod.keys
+        return keys
+            .map { key ->
                 build(
                     label = key.label,
                     key = key,
-                    trips = inPeriod,
+                    trips = grouped[key].orEmpty(),
                     clockedTime = shiftTimeByPeriod[key],
+                    shiftEconomics = shiftsByPeriod[key].orEmpty().map { it.economics },
                 )
             }
             .sortedByDescending { it.key?.start }
@@ -88,18 +99,19 @@ object Aggregator {
     /** One total covering everything given. */
     fun overall(
         trips: List<CalculatedTrip>,
-        shifts: List<Shift> = emptyList(),
+        shifts: List<CalculatedShift> = emptyList(),
     ): Summary {
-        val clocked = shifts
+        val live = shifts.filter { !it.shift.isDeleted }
+        val clocked = live
             .asSequence()
-            .filter { !it.isDeleted }
-            .mapNotNull { it.duration }
+            .mapNotNull { it.shift.duration }
             .fold(Duration.ZERO) { acc, d -> acc.plus(d) }
         return build(
             label = Periods.ALL_TIME.label,
             key = Periods.ALL_TIME,
             trips = trips,
             clockedTime = clocked.takeIf { !it.isZero },
+            shiftEconomics = live.map { it.economics },
         )
     }
 
@@ -107,6 +119,8 @@ object Aggregator {
     fun byService(trips: List<CalculatedTrip>): Map<String, Summary> =
         trips.groupBy { it.trip.serviceId }
             .mapValues { (serviceId, inService) ->
+                // No shift figures here: a drive home belongs to a night, not
+                // to one of the platforms worked that night.
                 build(label = serviceId, key = null, trips = inService, clockedTime = null)
             }
 
@@ -115,6 +129,7 @@ object Aggregator {
         key: PeriodKey?,
         trips: List<CalculatedTrip>,
         clockedTime: Duration?,
+        shiftEconomics: List<ShiftEconomics> = emptyList(),
     ): Summary {
         val economics = trips.map { it.economics }
         val earning = trips.filter { it.trip.status.countsInEarnings }
@@ -139,14 +154,19 @@ object Aggregator {
             fuelCost = economics.map { it.fuelCost }.sumOfMoney(),
             directCosts = economics.map { it.directCosts }.sumOfMoney(),
             standingCharges = economics.map { it.standingCharges }.sumOfMoney(),
+            commuteCosts = shiftEconomics.map { it.commuteCost }.sumOfMoney(),
 
+            pickupMiles = Miles.sum(earning.mapNotNull { it.trip.pickupMiles }),
             actualMiles = Miles.sum(earning.mapNotNull { it.trip.actualMiles }),
+            returnMiles = Miles.sum(earning.mapNotNull { it.trip.returnMiles }),
+            commuteMiles = Miles.sum(shiftEconomics.mapNotNull { it.homeMiles }),
             offerStatedMiles = Miles.sum(earning.mapNotNull { it.trip.offeredMiles }),
             onTripTime = earning.mapNotNull { it.economics.duration }
                 .fold(Duration.ZERO) { acc, d -> acc.plus(d) },
             clockedTime = clockedTime,
 
-            warnings = economics.flatMap { it.warnings }.toSet(),
+            warnings = (economics.flatMap { it.warnings } +
+                shiftEconomics.flatMap { it.warnings }).toSet(),
         )
     }
 

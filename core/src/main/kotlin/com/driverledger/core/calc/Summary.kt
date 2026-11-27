@@ -50,21 +50,78 @@ data class Summary(
     val fuelCost: Money,
     val directCosts: Money,
     val standingCharges: Money,
+    /**
+     * What the drives home cost, for the shifts where the driver chose to
+     * count them. Zero when none were recorded.
+     */
+    val commuteCosts: Money,
 
     // --- distance and time ---
+    /** The unpaid drives to pickups. */
+    val pickupMiles: Miles,
+    /** The paid legs: pickup to customer. */
     val actualMiles: Miles,
+    /** The unpaid drives away afterwards — to a store or a waiting zone. */
+    val returnMiles: Miles,
+    /** The drives home at the end of a shift, where they were counted. */
+    val commuteMiles: Miles,
     val offerStatedMiles: Miles,
     val onTripTime: Duration,
     val clockedTime: Duration?,
 
     val warnings: Set<CalculationWarning>,
 ) {
-    val totalOverhead: Money get() = directCosts + standingCharges
+    /**
+     * Everything it cost to earn this period's money.
+     *
+     * Note that this is **not** simply the sum of the per-trip overheads: it
+     * also carries the drives home, which belong to a shift rather than to any
+     * one trip. The identity is
+     *
+     *     netProfit = sum(each trip's netProfit) − commuteCosts
+     *
+     * which is why a trip's own profit stays a property of that trip and never
+     * shifts because of something that happened after the last delivery.
+     */
+    val totalOverhead: Money get() = directCosts + standingCharges + commuteCosts
     val netProfit: Money get() = grossEarnings - totalOverhead
     val netProfitBeforeStandingCharges: Money get() = grossEarnings - directCosts
 
-    /** How many miles further the trips turned out to be than advertised. */
+    /**
+     * Every mile driven: the paid legs plus the unpaid ones.
+     *
+     * This is the figure the per-mile rates divide by, and the one that
+     * matches an odometer.
+     */
+    val totalMiles: Miles get() = pickupMiles + actualMiles + returnMiles + commuteMiles
+
+    /** Every mile nobody paid for: to the pickups, away again, and home. */
+    val unpaidMiles: Miles get() = pickupMiles + returnMiles + commuteMiles
+
+    /**
+     * How many miles further the paid legs turned out to be than advertised.
+     *
+     * The return legs are excluded: no offer ever claimed to cover them, so
+     * counting them here would overstate the platforms' understatement.
+     */
     val mileageVariance: Miles get() = actualMiles - offerStatedMiles
+
+    /**
+     * The share of all driving that nobody paid for, from 0 to 1.
+     *
+     * Null until some return mileage has been recorded, because a zero here
+     * would otherwise read as "no unpaid driving" when it really means
+     * "not recorded yet".
+     */
+    val unpaidMileageShare: BigDecimal?
+        get() {
+            val unpaid = unpaidMiles
+            if (unpaid.isZero) return null
+            val total = totalMiles
+            if (!total.isPositive) return null
+            return unpaid.toBigDecimal()
+                .divide(total.toBigDecimal(), 4, RoundingMode.HALF_UP)
+        }
 
     /** Trips that contributed earnings. */
     val earningTrips: Int get() = completedCount + cancelledCount
@@ -91,10 +148,10 @@ data class Summary(
         get() = hourlyWindow?.let { MoneyPerHour.from(grossEarnings, it) }
 
     val netPerMile: MoneyPerMile?
-        get() = if (actualMiles.isPositive) MoneyPerMile.from(netProfit, actualMiles) else null
+        get() = totalMiles.takeIf { it.isPositive }?.let { MoneyPerMile.from(netProfit, it) }
 
     val grossPerMile: MoneyPerMile?
-        get() = if (actualMiles.isPositive) MoneyPerMile.from(grossEarnings, actualMiles) else null
+        get() = totalMiles.takeIf { it.isPositive }?.let { MoneyPerMile.from(grossEarnings, it) }
 
     /** Share of the gross left over as profit, from 0 to 1. */
     val netMargin: BigDecimal?

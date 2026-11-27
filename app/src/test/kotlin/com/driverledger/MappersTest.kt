@@ -57,7 +57,9 @@ class MappersTest {
             basePay = Money.parse("4.00"),
             tips = Money.parse("6.00"),
             incentives = Money.parse("1.50"),
+            pickupMiles = Miles.parse("3.047"),
             actualMiles = Miles.parse("10.123"),
+            returnMiles = Miles.parse("4.891"),
             vehicleId = "veh",
             shiftId = "shift",
             notes = "left of the gate",
@@ -81,7 +83,43 @@ class MappersTest {
         assertNull(returned.basePay)
         assertNull(returned.tips)
         assertNull(returned.actualMiles)
+        assertNull(returned.pickupMiles)
+        assertNull(returned.returnMiles)
         assertNull(returned.completedAt)
+        // A leg nobody recorded must come back unrecorded, not as zero miles.
+        assertNull(returned.unpaidMiles)
+    }
+
+    @Test
+    fun `all four mileage legs survive a round trip to the thousandth`() {
+        val trip = Trip(
+            id = "t-legs",
+            serviceId = "svc",
+            status = TripStatus.COMPLETED,
+            offeredAt = now,
+            offeredMiles = Miles.parse("9.001"),
+            pickupMiles = Miles.parse("3.002"),
+            actualMiles = Miles.parse("10.003"),
+            returnMiles = Miles.parse("4.004"),
+        )
+        val returned = trip.toEntity().toModel()
+        assertEquals(3_002L, returned.pickupMiles!!.milliMiles)
+        assertEquals(10_003L, returned.actualMiles!!.milliMiles)
+        assertEquals(4_004L, returned.returnMiles!!.milliMiles)
+        assertEquals(Miles.parse("17.009"), returned.billableMiles)
+        assertEquals(Miles.parse("7.006"), returned.unpaidMiles)
+
+        val shift = Shift(
+            id = "s-home",
+            startedAt = now,
+            endedAt = now.plusSeconds(600),
+            homeMiles = Miles.parse("8.407"),
+        )
+        assertEquals(8_407L, shift.toEntity().toModel().homeMiles!!.milliMiles)
+
+        // And a shift where the driver chose not to count the run home.
+        val notCounted = shift.copy(homeMiles = null)
+        assertNull(notCounted.toEntity().toModel().homeMiles)
     }
 
     @Test
@@ -147,6 +185,7 @@ class MappersTest {
             startedAt = now,
             endedAt = now.plusSeconds(17_100),
             label = "Friday",
+            homeMiles = Miles.parse("8.4"),
             vehicleId = "veh",
             notes = "busy",
         )

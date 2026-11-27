@@ -327,6 +327,82 @@ class AppFacingApiTest {
     }
 
     @Test
+    fun `every mileage leg the forms read and write`() {
+        val now = Instant.now()
+        val trip = Trip(
+            id = Ids.newId(),
+            serviceId = "svc",
+            status = TripStatus.COMPLETED,
+            offeredAt = now,
+            offeredMiles = Miles.parseOrNull("9.0"),
+            pickupMiles = Miles.parseOrNull("3.0"),
+            actualMiles = Miles.parseOrNull("10.0"),
+            returnMiles = Miles.parseOrNull("4.0"),
+            basePay = Money.parseOrNull("4.00"),
+            completedAt = now.plusSeconds(600),
+            startedAt = now,
+            acceptedAt = now,
+            vehicleId = "veh",
+        )
+        assertNotNull(trip.pickupMiles)
+        assertNotNull(trip.returnMiles)
+        assertNotNull(trip.earningMiles)
+        assertNotNull(trip.unpaidMiles)
+        assertNotNull(trip.billableMiles)
+        assertNotNull(trip.copy(pickupMiles = null, returnMiles = null))
+
+        // The shift-level drive home.
+        val shift = Shift(
+            id = Ids.newId(),
+            startedAt = now,
+            endedAt = now.plusSeconds(3_600),
+            homeMiles = Miles.parseOrNull("8.4"),
+            vehicleId = "veh",
+        )
+        assertNotNull(shift.homeMiles)
+        assertNotNull(shift.copy(homeMiles = null))
+
+        val ledger = Ledger.build(
+            trips = listOf(trip),
+            shifts = listOf(shift),
+            vehicles = listOf(
+                Vehicle(id = "veh", label = "Car", isDefault = true),
+            ),
+            zone = zone,
+        )
+        assertNotNull(ledger.shiftRecords)
+        assertNotNull(ledger.economicsForShift(shift.id))
+        ledger.shifts.forEach { calculated ->
+            assertNotNull(calculated.shift)
+            assertNotNull(calculated.economics.shiftId)
+            assertNotNull(calculated.economics.commuteCost)
+            assertNotNull(calculated.economics.fuelCost)
+            assertNotNull(calculated.economics.costLines)
+            assertNotNull(calculated.economics.hasWarnings)
+        }
+
+        val economics = ledger.trips.single().economics
+        assertNotNull(economics.pickupMiles)
+        assertNotNull(economics.returnMiles)
+        assertNotNull(economics.earningMiles)
+        assertNotNull(economics.unpaidMiles)
+        assertNotNull(economics.unpaidMileageShare)
+
+        val summary = ledger.overall()
+        assertNotNull(summary.pickupMiles)
+        assertNotNull(summary.returnMiles)
+        assertNotNull(summary.commuteMiles)
+        assertNotNull(summary.commuteCosts)
+        assertNotNull(summary.totalMiles)
+        assertNotNull(summary.unpaidMiles)
+        assertNotNull(summary.unpaidMileageShare)
+
+        // The import fields for both unpaid trip legs.
+        assertNotNull(TripField.PICKUP_MILES.label)
+        assertNotNull(TripField.RETURN_MILES.label)
+    }
+
+    @Test
     fun `the load outcome the repository reports`() {
         val loaded: LoadOutcome = LoadOutcome.Loaded(Ledger.build(trips = emptyList(), zone = zone))
         val failed: LoadOutcome = LoadOutcome.Failed("broken", null)

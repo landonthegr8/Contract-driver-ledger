@@ -3,13 +3,16 @@ package com.driverledger.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.item
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -38,8 +41,10 @@ import com.driverledger.core.calc.Ledger
 import com.driverledger.core.calc.PeriodGranularity
 import com.driverledger.core.calc.Periods
 import com.driverledger.core.calc.Summary
+import com.driverledger.core.money.Miles
 import com.driverledger.data.LedgerRepository
 import com.driverledger.data.WriteOutcome
+import com.driverledger.ui.DecimalField
 import com.driverledger.ui.FigureTile
 import com.driverledger.ui.Format
 import com.driverledger.ui.KeyValueRow
@@ -83,6 +88,7 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val openShiftFlow = remember(repository) { repository.observeOpenShift() }
     val openShift by openShiftFlow.collectAsState(initial = null)
+    var endingShift by remember { mutableStateOf(false) }
 
     Column {
         TopAppBar(title = { Text(Strings.DASHBOARD_TITLE) })
@@ -145,11 +151,7 @@ fun DashboardScreen(
                                 report(snackbarHostState, repository.startShift(null, null))
                             }
                         },
-                        onEndShift = {
-                            scope.launch {
-                                report(snackbarHostState, repository.endOpenShift())
-                            }
-                        },
+                        onEndShift = { endingShift = true },
                         onRecordOffer = onRecordOffer,
                         onAddFuel = onAddFuel,
                     )
@@ -157,6 +159,71 @@ fun DashboardScreen(
             }
         }
     }
+
+    if (endingShift) {
+        EndShiftDialog(
+            onDismiss = { endingShift = false },
+            onEnd = { milesHome ->
+                endingShift = false
+                scope.launch {
+                    report(snackbarHostState, repository.endOpenShift(milesHome))
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Asked at the one moment it can be answered honestly: as the shift ends.
+ *
+ * The driver knows right now whether they are heading straight home or
+ * stopping on the way. Asking later, off a list, would get a guess.
+ *
+ * Both buttons end the shift. The only choice is whether the drive home gets
+ * counted, which is why neither of them is a cancel — pressing Back leaves the
+ * shift running, which is also a real answer.
+ */
+@Composable
+private fun EndShiftDialog(
+    onDismiss: () -> Unit,
+    onEnd: (Miles?) -> Unit,
+) {
+    var miles by rememberSaveable { mutableStateOf("") }
+    val problem = miles.problemAsMiles()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.END_SHIFT_TITLE) },
+        text = {
+            Column {
+                Text(
+                    text = Strings.HOME_MILES_HELP,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(16.dp))
+                DecimalField(
+                    label = Strings.FIELD_HOME_MILES,
+                    value = miles,
+                    onValueChange = { miles = it },
+                    problem = problem,
+                    supporting = Strings.HOME_MILES_HINT,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = problem == null && miles.isNotBlank(),
+                onClick = { onEnd(Miles.parseOrNull(miles)) },
+            ) {
+                Text(Strings.END_SHIFT_WITH)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onEnd(null) }) {
+                Text(Strings.END_SHIFT_WITHOUT)
+            }
+        },
+    )
 }
 
 /**
@@ -229,6 +296,13 @@ private fun WhereItWentCard(summary: Summary) {
                 valueColor = lossColor,
             )
         }
+        if (summary.commuteCosts.isPositive) {
+            KeyValueRow(
+                label = Strings.COST_OF_DRIVING_HOME,
+                value = "-" + Format.moneyMagnitude(summary.commuteCosts),
+                valueColor = lossColor,
+            )
+        }
         KeyValueRow(
             label = Strings.NET_PROFIT,
             value = Format.money(summary.netProfit),
@@ -272,7 +346,20 @@ private fun RatesCard(summary: Summary) {
                 modifier = Modifier.weight(1f),
             )
         }
-        KeyValueRow(Strings.MILES, Format.miles(summary.actualMiles))
+        summary.unpaidMileageShare?.let { share ->
+            FigureTile(
+                label = Strings.UNPAID_SHARE,
+                value = Format.percent(share),
+                help = Strings.UNPAID_HELP,
+            )
+        }
+        KeyValueRow(Strings.ALL_MILES, Format.miles(summary.totalMiles), emphasise = true)
+        KeyValueRow("  Paid leg", Format.miles(summary.actualMiles))
+        KeyValueRow("  To pickups (unpaid)", Format.miles(summary.pickupMiles))
+        KeyValueRow("  Driving away (unpaid)", Format.miles(summary.returnMiles))
+        if (summary.commuteMiles.isPositive) {
+            KeyValueRow("  Driving home (unpaid)", Format.miles(summary.commuteMiles))
+        }
         if (summary.mileageVariance.isPositive) {
             KeyValueRow(
                 label = Strings.MILES_OVER_OFFER,

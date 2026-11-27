@@ -41,6 +41,20 @@ object Strings {
     const val START_SHIFT = "Start shift"
     const val END_SHIFT = "End shift"
     const val SHIFT_RUNNING = "Shift running since"
+    const val END_SHIFT_TITLE = "Ending your shift"
+    const val FIELD_HOME_MILES = "Miles driving home"
+    const val HOME_MILES_HINT = "Leave blank to not count it"
+    const val HOME_MILES_HELP =
+        "Only you can say whether the run home is part of the job.\n\n" +
+            "Leave it blank if you think of it as ordinary commuting, or if you are not " +
+            "going straight home — stopping for groceries or picking someone up makes " +
+            "that driving nothing to do with the work.\n\n" +
+            "If you did detour, you can enter just the part that was the direct route " +
+            "home. Whatever you enter is costed for fuel and wear like any other mile; " +
+            "whatever you leave out is left out completely."
+    const val END_SHIFT_WITHOUT = "Don't count it"
+    const val END_SHIFT_WITH = "End shift"
+    const val COST_OF_DRIVING_HOME = "Driving home"
     const val RECORD_OFFER = "Record an offer"
     const val ADD_FUEL = "Add fuel"
     const val PERIOD_TODAY = "Today"
@@ -70,7 +84,25 @@ object Strings {
     const val FIELD_BASE_PAY = "Base pay received"
     const val FIELD_TIPS = "Tip"
     const val FIELD_INCENTIVES = "Bonus or promotion"
-    const val FIELD_ACTUAL_MILES = "Miles you actually drove"
+    const val FIELD_PICKUP_MILES = "Miles driving to the pickup"
+    const val FIELD_ACTUAL_MILES = "Miles from pickup to the customer"
+    const val FIELD_RETURN_MILES = "Miles driving away afterwards"
+    const val DRIVING_SECTION = "The driving"
+    const val DRIVING_HELP =
+        "All three legs cost you fuel and wear, but a platform only ever pays for " +
+            "the middle one. Recording the other two is the difference between what " +
+            "an offer looks like and what it was.\n\n" +
+            "Count each mile once. If the drive away doubles as the drive to your next " +
+            "pickup, put it on one trip or the other, not both."
+    const val PICKUP_HINT = "From wherever you were — home, a waiting zone, the last drop"
+    const val RETURN_HINT = "Back to a store, back to your zone, or home at the end"
+    const val DELIVERY_HINT = "The leg the offer's mileage is about"
+    const val ALL_MILES = "All miles driven"
+    const val UNPAID_MILES = "Miles nobody paid for"
+    const val UNPAID_SHARE = "Share of driving unpaid"
+    const val UNPAID_HELP =
+        "The drive to the pickup plus the drive away, as a share of everything you " +
+            "drove. Platforms pay for none of it."
     const val FIELD_VEHICLE = "Vehicle"
     const val FIELD_NOTES = "Note to yourself"
     const val FIELD_OFFERED_AT = "When the offer came in"

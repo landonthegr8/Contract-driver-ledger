@@ -82,8 +82,27 @@ data class Trip(
     val tips: Money? = null,
     val incentives: Money? = null,
 
-    /** Distance actually driven for this trip, including the drive to pickup. */
+    /**
+     * The unpaid drive **to** the pickup: from wherever you were — home, a
+     * waiting zone, the last customer's street — to the store.
+     *
+     * An offer quotes the distance it is about to send you, not the distance
+     * you must cover to reach the food. Those miles come out of the driver's
+     * tank all the same.
+     */
+    val pickupMiles: Miles? = null,
+
+    /**
+     * The delivery itself: from the pickup to the customer. This is the leg an
+     * offer's stated mileage is about, and the one to compare against it.
+     */
     val actualMiles: Miles? = null,
+
+    /**
+     * The unpaid drive **afterwards** — back to a store, back to a waiting
+     * zone, or home at the end of the night.
+     */
+    val returnMiles: Miles? = null,
 
     val vehicleId: String? = null,
     val shiftId: String? = null,
@@ -105,6 +124,12 @@ data class Trip(
         }
         require(actualMiles == null || !actualMiles.isNegative) {
             "Actual mileage cannot be negative"
+        }
+        require(returnMiles == null || !returnMiles.isNegative) {
+            "Return mileage cannot be negative"
+        }
+        require(pickupMiles == null || !pickupMiles.isNegative) {
+            "Mileage to the pickup cannot be negative"
         }
         require(notes == null || notes.length <= MAX_NOTES_LENGTH) {
             "A note must be $MAX_NOTES_LENGTH characters or fewer"
@@ -133,14 +158,62 @@ data class Trip(
         }
 
     /**
-     * The mileage used for costing: what was really driven when known, and the
-     * offer's figure only as a fallback. Which one was used is reported in the
-     * trip's costing result, never hidden.
+     * The miles driven to earn the pay, before the return leg: what was really
+     * driven when known, and the offer's figure only as a fallback. Which one
+     * was used is reported in the trip's costing result, never hidden.
      */
-    val billableMiles: Miles?
+    val earningMiles: Miles?
         get() = actualMiles ?: offeredMiles
 
-    /** How much further the trip turned out to be than the offer claimed. */
+    /**
+     * The driving nobody paid for: to the pickup, and away again afterwards.
+     *
+     * Null only when neither leg has been recorded, so that "not recorded" and
+     * "none" stay distinguishable.
+     */
+    val unpaidMiles: Miles?
+        get() {
+            val there = pickupMiles
+            val back = returnMiles
+            return when {
+                there != null && back != null -> there + back
+                there != null -> there
+                else -> back
+            }
+        }
+
+    /**
+     * Every mile this trip put on the car: to the pickup, on to the customer,
+     * and away again. **This is what fuel and per-mile costs are worked out
+     * from**, and what should match the odometer.
+     *
+     * Three separate legs rather than one total, because the shape is the
+     * point. A $7 offer for 4 "miles" that takes 3 to reach, 5 to deliver and
+     * 4 to get back from is a 12-mile job, and no screen that shows a single
+     * mileage figure will ever make that obvious.
+     *
+     * Non-null whenever any leg is known, since any one of them costs fuel.
+     *
+     * Null for an offer that was declined or is still undecided. Those records
+     * keep whatever mileage the offer claimed, because that is what makes an
+     * acceptance rate meaningful, but no car ever moved for them — so
+     * reporting "all miles driven" against one would be a plain untruth, in
+     * the app and in the exported spreadsheet alike.
+     */
+    val billableMiles: Miles?
+        get() {
+            if (!status.countsInEarnings) return null
+            val legs = listOfNotNull(pickupMiles, earningMiles, returnMiles)
+            return if (legs.isEmpty()) null else Miles.sum(legs)
+        }
+
+    /**
+     * How much further the trip turned out to be than the offer claimed.
+     *
+     * Compares the paid leg against the offer's claim only. The return leg is
+     * excluded on purpose: the offer never claimed to cover it, so counting it
+     * here would overstate how badly the platform understated the distance.
+     */
     val mileageVariance: Miles?
         get() {
             val actual = actualMiles ?: return null

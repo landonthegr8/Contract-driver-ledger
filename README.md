@@ -46,6 +46,13 @@ The debug app lands in `app/build/outputs/apk/debug/`.
 goes in, including the ones you turn down. That is what produces an acceptance
 rate, and what shows you when a platform's offers are getting worse.
 
+**Counts every mile, not just the paid one.** A delivery is up to four drives:
+to the store, to the customer, away again, and home at the end. Platforms pay
+for one of them. All four are recorded separately and costed identically, and
+the app shows you what share of your driving nobody paid for — in the sample
+data it is over half. The drive home is optional, because whether commuting
+counts is your call, not an app's.
+
 **Measures your real fuel cost.** Enter fill-ups with the pump price, the
 quantity and the odometer, and the app works out your actual miles per gallon
 from the distance between two full tanks — then prices every trip from that.

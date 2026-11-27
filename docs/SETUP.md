@@ -12,7 +12,7 @@ This matters more than anything else on this page, so it is at the top.
 
 | Part | Status |
 | --- | --- |
-| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 185 tests, all passing, on Kotlin 2.2.21 and Gradle 9.9.2. |
+| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 201 tests, all passing, on Kotlin 2.2.21 and Gradle 9.9.2. |
 | The exported spreadsheet | **Produced and verified**, including being read back by openpyxl, an unrelated library. |
 | The Android app (`app/`) — screens, database, export plumbing | **Written but never compiled.** See below. |
 | An installable `.apk` | **Never produced.** |
@@ -145,7 +145,7 @@ SDK at all:
 ./gradlew :core:test
 ```
 
-That runs all 185 calculation tests. The app module is skipped automatically
+That runs all 201 calculation tests. The app module is skipped automatically
 when no SDK is present, and a line in the output says so. This is the
 single most useful command in the repository.
 
@@ -371,7 +371,7 @@ file. Two exports that differ mean your records changed.
 ## 9. Running the checks
 
 ```bash
-./gradlew :core:test                      # the money arithmetic. 185 tests.
+./gradlew :core:test                      # the money arithmetic. 201 tests.
 ./gradlew :core:exportDemo                # regenerate the sample spreadsheet
 python3 -m pip install openpyxl
 python3 tools/verify_export.py samples/driverledger-sample-export.xlsx

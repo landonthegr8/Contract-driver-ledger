@@ -68,9 +68,12 @@ object LedgerWorkbook {
         Column("Gross earnings", NORMAL),
         Column("Pay vs offer", NORMAL),
         Column("Offer-stated miles", NORMAL),
-        Column("Actual miles", NORMAL),
+        Column("Miles to pickup (unpaid)", NORMAL),
+        Column("Paid-leg miles", NORMAL),
+        Column("Return miles (unpaid)", NORMAL),
         Column("Miles over offer", NORMAL),
-        Column("Miles used for costs", NORMAL),
+        Column("All miles driven", NORMAL),
+        Column("Unpaid share of miles", NORMAL),
         Column("Mileage source", NORMAL),
         Column("Minutes on trip", NORMAL),
         Column("Vehicle", NORMAL),
@@ -120,9 +123,12 @@ object LedgerWorkbook {
             Cell.money(economics.grossEarnings),
             Cell.money(economics.payVersusOffer),
             Cell.miles(trip.offeredMiles),
+            Cell.miles(trip.pickupMiles),
             Cell.miles(trip.actualMiles),
+            Cell.miles(trip.returnMiles),
             Cell.miles(economics.mileageVariance),
             Cell.miles(economics.billableMiles),
+            Cell.percent(economics.unpaidMileageShare),
             Cell.text(economics.mileageSource.name),
             Cell.integer(economics.duration?.toMinutes()?.toInt()),
             Cell.text(ledger.vehicleLabel(trip.vehicleId)),
@@ -223,10 +229,16 @@ object LedgerWorkbook {
         Column("Fuel cost", NORMAL),
         Column("Direct costs", NORMAL),
         Column("Standing charges", NORMAL),
+        Column("Cost of driving home", NORMAL),
         Column("Total overhead", NORMAL),
         Column("Net profit", NORMAL),
         Column("Net margin", NARROW),
-        Column("Actual miles", NORMAL),
+        Column("Miles to pickups (unpaid)", NORMAL),
+        Column("Paid-leg miles", NORMAL),
+        Column("Return miles (unpaid)", NORMAL),
+        Column("Miles home (unpaid)", NORMAL),
+        Column("All miles driven", NORMAL),
+        Column("Unpaid share of miles", NORMAL),
         Column("Offer-stated miles", NORMAL),
         Column("Miles over offer", NORMAL),
         Column("Hours counted", NORMAL),
@@ -251,10 +263,16 @@ object LedgerWorkbook {
         Cell.money(summary.fuelCost),
         Cell.money(summary.directCosts),
         Cell.money(summary.standingCharges),
+        Cell.money(summary.commuteCosts),
         Cell.money(summary.totalOverhead),
         Cell.money(summary.netProfit),
         Cell.percent(summary.netMargin),
+        Cell.miles(summary.pickupMiles),
         Cell.miles(summary.actualMiles),
+        Cell.miles(summary.returnMiles),
+        Cell.miles(summary.commuteMiles),
+        Cell.miles(summary.totalMiles),
+        Cell.percent(summary.unpaidMileageShare),
         Cell.miles(summary.offerStatedMiles),
         Cell.miles(summary.mileageVariance),
         Cell.decimal(
@@ -274,14 +292,20 @@ object LedgerWorkbook {
         Sheet(name = name, columns = SUMMARY_COLUMNS, rows = summaries.map { summaryRow(it) })
 
     private fun shiftsSheet(ledger: Ledger): Sheet {
-        val columns = listOf(Column("Shift id", WIDE), Column("Started", WIDE), Column("Ended", WIDE)) +
-            SUMMARY_COLUMNS
+        val columns = listOf(
+            Column("Shift id", WIDE),
+            Column("Started", WIDE),
+            Column("Ended", WIDE),
+            Column("Miles home as recorded", NORMAL),
+        ) + SUMMARY_COLUMNS
         val zone = ledger.zone
         val rows = ledger.shiftSummaries().map { (shift, summary) ->
             listOf(
                 Cell.text(shift.id),
                 Cell.dateTime(local(shift.startedAt, zone)),
                 Cell.dateTime(local(shift.endedAt, zone)),
+                // Blank, not zero: blank means the driver chose not to count it.
+                Cell.miles(shift.homeMiles),
             ) + summaryRow(summary, shift.label ?: "Shift")
         }
         return Sheet(name = "Shifts", columns = columns, rows = rows)
@@ -389,9 +413,36 @@ object LedgerWorkbook {
             "Money" to "Held as whole cents, never as a decimal fraction. Rounding happens " +
                 "only when a rate is multiplied by a quantity, and always half up.",
             "Mileage" to "Held to thousandths of a mile.",
-            "Miles used for costs" to "The actual mileage recorded for the trip. When that is " +
-                "missing, the mileage the platform stated in the offer is used instead, and the " +
-                "Mileage source column says OFFER_STATED.",
+            "Paid-leg miles" to "The driving done to earn the pay: to the pickup and on " +
+                "to the customer. When it was not recorded, the mileage the platform stated " +
+                "in the offer is used instead and the Mileage source column says OFFER_STATED.",
+            "Miles to pickup" to "The unpaid drive to the store: from wherever you were " +
+                "to the food. An offer quotes the distance it is about to send you, not the " +
+                "distance you must cover to reach the pickup, so these miles are invisible on " +
+                "every platform and are costed here like any other.",
+            "Miles home" to "The drive home at the end of a shift, counted only where the " +
+                "driver chose to record it. Whether commuting home is business mileage is a " +
+                "judgement for the driver, and a night that ended with errands rather than a " +
+                "direct run home is deliberately left blank rather than guessed at. Where it " +
+                "is recorded it is costed at the fuel rate and the per-mile rules; per-trip, " +
+                "per-hour and standing charges do not apply, because no trip was being done " +
+                "and the clock had stopped.",
+            "Cost of driving home" to "Belongs to the shift, not to any one trip, so it is " +
+                "never shared across the trips. A period's net profit is therefore the sum of " +
+                "its trips' net profits LESS this figure.",
+            "Return miles" to "The unpaid drive after a delivery — back to a store, back to a " +
+                "waiting zone, or home at the end of the night. No platform counts these and " +
+                "no offer mentions them, but the fuel and the wear are real, so they are " +
+                "costed exactly like the paid miles.",
+            "All miles driven" to "Every leg added up: to the pickup, the delivery, away " +
+                "again, and home at the end where that was counted. This is the figure every " +
+                "fuel cost, every per-mile cost and every per-mile rate in this file is worked " +
+                "out from, and the figure that should match an odometer.",
+            "Unpaid share of miles" to "The two unpaid legs as a share of all miles driven. " +
+                "A high figure means much of the fuel went on miles nobody paid for.",
+            "Miles over offer" to "Paid-leg miles less the miles the offer claimed. Return " +
+                "miles are deliberately left out of this comparison, because the offer never " +
+                "claimed to cover them.",
             "Fuel cost per mile" to "Worked out in this order, and the Fuel basis column says " +
                 "which was used: (1) measured between the two fill-ups that bracket the trip, " +
                 "as the distance between their odometer readings divided by the fuel bought at " +

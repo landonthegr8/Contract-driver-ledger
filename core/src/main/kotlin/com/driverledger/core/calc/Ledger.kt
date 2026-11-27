@@ -23,7 +23,7 @@ import java.time.ZoneId
  */
 class Ledger(
     val trips: List<CalculatedTrip>,
-    val shifts: List<Shift>,
+    val shifts: List<CalculatedShift>,
     val services: List<DeliveryService>,
     val vehicles: List<Vehicle>,
     val fuelPurchases: List<FuelPurchase>,
@@ -42,9 +42,22 @@ class Ledger(
     /** Totals for every recorded shift, newest first. */
     fun shiftSummaries(now: Instant? = null): List<Pair<Shift, Summary>> =
         shifts
-            .filter { !it.isDeleted }
-            .sortedByDescending { it.startedAt }
-            .map { shift -> shift to Aggregator.forShift(shift, trips, now) }
+            .filter { !it.shift.isDeleted }
+            .sortedByDescending { it.shift.startedAt }
+            .map { calculated ->
+                calculated.shift to Aggregator.forShift(
+                    shift = calculated.shift,
+                    trips = trips,
+                    shiftEconomics = calculated.economics,
+                    upTo = now,
+                )
+            }
+
+    /** The bare shift records, for screens that only need the list. */
+    val shiftRecords: List<Shift> get() = shifts.map { it.shift }
+
+    fun economicsForShift(shiftId: String): ShiftEconomics? =
+        shifts.firstOrNull { it.shift.id == shiftId }?.economics
 
     /** Totals for each platform, keyed by service id. */
     fun byService(): Map<String, Summary> = Aggregator.byService(trips)
@@ -94,13 +107,21 @@ class Ledger(
             val economics = calculator.compute(considered, includeDeleted = includeDeleted)
             val byId = economics.associateBy { it.tripId }
 
+            // Shifts carry one cost of their own: the drive home, when the
+            // driver chose to count it.
+            val consideredShifts = shifts.filter { includeDeleted || !it.isDeleted }
+            val shiftEconomics = calculator.computeShifts(consideredShifts)
+            val calculatedShifts = consideredShifts
+                .zip(shiftEconomics) { shift, figures -> CalculatedShift(shift, figures) }
+                .sortedByDescending { it.shift.startedAt }
+
             val calculated = considered
                 .mapNotNull { trip -> byId[trip.id]?.let { CalculatedTrip(trip, it) } }
                 .sortedWith(compareByDescending<CalculatedTrip> { it.costingMoment }.thenBy { it.trip.id })
 
             return Ledger(
                 trips = calculated,
-                shifts = shifts.filter { includeDeleted || !it.isDeleted },
+                shifts = calculatedShifts,
                 services = services,
                 vehicles = vehicles,
                 fuelPurchases = fuelPurchases.filter { includeDeleted || !it.isDeleted },

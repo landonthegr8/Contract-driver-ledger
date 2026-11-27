@@ -15,7 +15,7 @@ app/    the Android application. Compose screens, Room storage, the file
 
 Three things follow from it, and each is worth the split on its own:
 
-1. **The figures can be tested anywhere.** `./gradlew :core:test` runs 185
+1. **The figures can be tested anywhere.** `./gradlew :core:test` runs 201
    tests on any machine with a JDK — no Android SDK, no emulator, no phone.
    The arithmetic that decides whether a driver made money is the part most
    worth testing and the part least in need of a phone.
@@ -203,7 +203,7 @@ Decisions are centralised in `app/ui/Components.kt` rather than repeated:
 
 | Where | What | Runs without an Android SDK |
 | --- | --- | --- |
-| `core/src/test` | 185 tests: arithmetic, rounding, allocation, fuel method, aggregation, CSV, the spreadsheet writer, failure paths | **yes** |
+| `core/src/test` | 201 tests: arithmetic, rounding, allocation, fuel method, aggregation, CSV, the spreadsheet writer, failure paths | **yes** |
 | `core/.../AppFacingApiTest.kt` | calls every `core` API the app module uses, with the same argument types | **yes** |
 | `app/src/test` | mapper round trips, damaged rows, the no-permissions policy | no |
 | `app/src/androidTest` | Room persistence, undo, export to real storage, Compose UI | no — needs a device |

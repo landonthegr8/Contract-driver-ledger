@@ -68,6 +68,15 @@ data class TripEconomics(
     val incentives: Money,
     val grossEarnings: Money,
 
+    /** The unpaid drive to the pickup. */
+    val pickupMiles: Miles?,
+    /** The paid leg: pickup to customer. */
+    val earningMiles: Miles?,
+    /** The unpaid drive away afterwards. */
+    val returnMiles: Miles?,
+    /** Both unpaid legs together. */
+    val unpaidMiles: Miles?,
+    /** Every mile the trip put on the car. What the costs are worked out from. */
     val billableMiles: Miles?,
     val mileageSource: MileageSource,
     val offeredMiles: Miles?,
@@ -108,9 +117,29 @@ data class TripEconomics(
     val netMargin: java.math.BigDecimal?
         get() = netProfit.ratioTo(grossEarnings, scale = 4)
 
-    /** Profit for every mile driven, or null with no mileage. */
+    /**
+     * Profit for every mile driven, or null with no mileage.
+     *
+     * Divided by **every** mile, the unpaid return leg included, because those
+     * miles cost the same to drive as the paid ones.
+     */
     val netPerMile: MoneyPerMile?
         get() = billableMiles?.let { MoneyPerMile.from(netProfit, it) }
+
+    /**
+     * What share of this trip's driving was unpaid.
+     *
+     * Null when either leg is unknown. A high figure means a lot of the fuel
+     * went on miles nobody paid for.
+     */
+    val unpaidMileageShare: java.math.BigDecimal?
+        get() {
+            val unpaid = unpaidMiles ?: return null
+            val total = billableMiles ?: return null
+            if (!total.isPositive) return null
+            return unpaid.toBigDecimal()
+                .divide(total.toBigDecimal(), 4, java.math.RoundingMode.HALF_UP)
+        }
 
     /** Profit for every hour worked, or null with no times recorded. */
     val netPerHour: MoneyPerHour?

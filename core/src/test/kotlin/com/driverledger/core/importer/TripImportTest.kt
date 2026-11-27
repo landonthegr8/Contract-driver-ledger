@@ -82,7 +82,7 @@ class TripImportTest {
         assertTrue(result.problems[1].detail.contains("not an amount of money"))
         assertTrue(result.problems[2].detail.contains("negative"))
         // The problem names the exact column so the driver knows what to fix.
-        assertEquals("Actual miles", result.problems[2].column)
+        assertEquals("Delivery miles", result.problems[2].column)
         assertEquals("Offer time", result.problems[0].column)
         assertEquals("Offered pay", result.problems[1].column)
     }

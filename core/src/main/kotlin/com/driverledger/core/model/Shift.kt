@@ -1,5 +1,6 @@
 package com.driverledger.core.model
 
+import com.driverledger.core.money.Miles
 import java.time.Duration
 import java.time.Instant
 
@@ -19,6 +20,29 @@ data class Shift(
     val startedAt: Instant,
     val endedAt: Instant? = null,
     val label: String? = null,
+
+    /**
+     * The drive home at the end, from wherever the night finished.
+     *
+     * Optional, and blank is a real answer rather than a missing one. Whether
+     * this is business mileage at all is a judgement the driver has to make,
+     * not one an app should make for them:
+     *
+     *  - Some treat the run home as ordinary commuting and would never count
+     *    it against the night's earnings.
+     *  - Some do not go straight home — groceries, picking someone up — and
+     *    then the drive is partly or wholly nothing to do with the work.
+     *
+     * So nothing is assumed and nothing is estimated. Entering a figure is the
+     * decision to count it; leaving it empty leaves it out entirely. A driver
+     * who detoured can enter just the direct-route part.
+     *
+     * It is costed at the fuel rate and the per-mile rules in force, like any
+     * other mile. Per-trip, per-hour and standing charges do not apply: no
+     * trip was being done and the clock had stopped.
+     */
+    val homeMiles: Miles? = null,
+
     val vehicleId: String? = null,
     val notes: String? = null,
     val deletedAt: Instant? = null,
@@ -29,6 +53,9 @@ data class Shift(
         require(id.isNotBlank()) { "A shift needs an id" }
         require(label == null || label.length <= MAX_LABEL_LENGTH) {
             "A shift label must be $MAX_LABEL_LENGTH characters or fewer"
+        }
+        require(homeMiles == null || !homeMiles.isNegative) {
+            "Mileage driving home cannot be negative"
         }
         if (endedAt != null) {
             require(!endedAt.isBefore(startedAt)) { "A shift cannot end before it starts" }

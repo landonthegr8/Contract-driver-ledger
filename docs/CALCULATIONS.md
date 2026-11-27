@@ -82,18 +82,63 @@ it.
 
 ## 5. The mileage used for costs
 
-In order:
+A delivery is not one drive, it is up to four, and a platform pays for exactly
+one of them.
 
-1. the actual mileage you recorded — reported as `ACTUAL`;
-2. failing that, the mileage the platform stated in the offer — reported as
-   `OFFER_STATED`, and the trip carries the warning "Actual mileage not
-   recorded, so the offer's figure was used";
-3. failing that, nothing — reported as `NONE`, distance costs are left out, and
-   the trip carries the warning "No mileage recorded".
+| Leg | Where it is recorded | Paid? |
+| --- | --- | --- |
+| **To the pickup** — from wherever you were to the store | on the trip | no |
+| **The delivery** — pickup to customer | on the trip | yes, roughly |
+| **Away again** — to the next store, or back to a waiting zone | on the trip | no |
+| **Home at the end** — from wherever the night finished | on the **shift** | no, and optional |
 
-**Mileage variance** is actual minus offer-stated, and only exists when both
-are known. It is the figure that shows how much further trips really are than
-advertised.
+Every one of them burns fuel and wears the car, so **all four are costed
+identically**. An offer's stated mileage refers only to the second.
+
+The arithmetic:
+
+```
+earning miles  = delivery miles recorded, else the offer's claim
+unpaid miles   = to the pickup + away again
+billable miles = to the pickup + earning miles + away again
+```
+
+`billable miles` is what fuel and every per-mile cost are worked out from, and
+what should match an odometer. The drive home is added at shift level
+(section 8a), not to any trip.
+
+**Which figure the delivery leg came from** is reported on every trip:
+
+1. the delivery mileage you recorded — `ACTUAL`;
+2. failing that, the mileage the platform stated — `OFFER_STATED`, with the
+   warning "Actual mileage not recorded, so the offer's figure was used";
+3. failing that, nothing — `NONE`, and the warning "No mileage recorded".
+
+A trip with only an unpaid leg recorded still has billable miles, because that
+driving really happened.
+
+**A trip you did not do has no billable miles at all.** A declined or
+undecided offer keeps whatever mileage it claimed — that is what makes an
+acceptance rate meaningful — but no car ever moved for it, so it reports no
+miles driven and costs nothing. Reporting "all miles driven" against a trip
+you turned down would be a plain untruth, and the exported spreadsheet leaves
+that cell blank.
+
+**Mileage variance** is `delivery miles − offer-stated miles`, and only exists
+when both are known. The unpaid legs are deliberately excluded: the offer never
+claimed to cover them, so counting them here would overstate how badly the
+platform understated the distance.
+
+**Unpaid share of miles** is `unpaid miles ÷ all miles driven`. It is `null`,
+not zero, until some unpaid mileage has been recorded — a 0% would read as "none
+of my driving was unpaid", which is a claim rather than an absence of data.
+
+### Counting each mile once
+
+The legs are separate fields, so the same mile can be entered twice if you are
+not careful. The rule is in the app, under "What's this?" on the driving
+section: **if the drive away doubles as the drive to your next pickup, put it on
+one trip or the other, not both.**
 
 ## 6. Fuel cost per trip
 
@@ -178,6 +223,50 @@ January's profit does not silently change.
 A rule applies to a trip when it is active, its dates cover the trip's date,
 and it is either for that vehicle or for all vehicles.
 
+## 8a. The drive home
+
+A shift can record one more thing: the miles home at the end.
+
+It is **optional, and blank is a real answer.** Whether the run home is
+business mileage at all is a judgement the driver has to make, and the app
+refuses to make it for them:
+
+- some treat it as ordinary commuting and would never charge it against the
+  night's earnings;
+- some do not go straight home — groceries, picking someone up — and then the
+  drive is partly or wholly nothing to do with the work.
+
+So nothing is assumed and nothing is estimated. **Entering a figure is the
+decision to count it; leaving it empty leaves it out completely.** A driver who
+detoured can enter just the direct-route part. Null is stored as null, never as
+zero, so "none" and "not counted" stay distinguishable all the way into the
+export, where the cell is blank rather than `0.000`.
+
+What it is charged:
+
+| Cost | Applied? | Why |
+| --- | --- | --- |
+| Fuel | **yes** | the fuel was burned |
+| Per-mile rules | **yes** | the wear happened |
+| Per-trip rules | no | no trip was being done |
+| Per-hour rules | no | the clock had stopped |
+| Standing charges | no | already shared across the trips |
+
+It is costed at the fuel rate and the rules in force on the day the shift
+**ended**, which is when the driving happened.
+
+**It belongs to the shift, never to a trip.** That is deliberate: a trip's own
+profit has to stay a property of that trip, because it is the number used to
+judge the next offer, and it must not move because of something that happened
+after the last delivery. The identity is therefore:
+
+```
+period net profit = sum of each trip's net profit − cost of the drives home
+```
+
+A period with shifts but no trips still has figures, and a period with trips
+but no shifts still has figures.
+
 ## 8. Standing charges, and why a per-trip share moves
 
 A standing charge — insurance, a phone plan — is a bill for a whole period. It
@@ -212,6 +301,7 @@ take the next offer needs a number that does not move under them.
 ```
 gross earnings  = base pay + tips + incentives     (missing parts count as zero)
 direct costs    = fuel + per-mile + per-hour + per-trip costs
+                  charged on ALL the trip's miles, unpaid legs included
 total overhead  = direct costs + share of standing charges
 net before standing = gross earnings − direct costs
 net profit      = gross earnings − total overhead
@@ -225,7 +315,7 @@ out:
 
 ```
 net margin      = net profit ÷ gross earnings     null when nothing was earned
-net per mile    = net profit ÷ mileage            null when there is no mileage
+net per mile    = net profit ÷ ALL miles driven   null when there is no mileage
 net per hour    = net profit ÷ duration           null when there is no duration
 ```
 

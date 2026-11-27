@@ -49,7 +49,12 @@ data class TripEntity(
     @ColumnInfo(name = "base_pay_cents") val basePayCents: Long?,
     @ColumnInfo(name = "tips_cents") val tipsCents: Long?,
     @ColumnInfo(name = "incentives_cents") val incentivesCents: Long?,
+    /** The unpaid drive to the pickup. Nullable: unknown is not zero. */
+    @ColumnInfo(name = "pickup_milli_miles") val pickupMilliMiles: Long? = null,
+    /** The paid leg, pickup to customer. */
     @ColumnInfo(name = "actual_milli_miles") val actualMilliMiles: Long?,
+    /** The unpaid drive away afterwards. Nullable: unknown is not zero. */
+    @ColumnInfo(name = "return_milli_miles") val returnMilliMiles: Long? = null,
 
     @ColumnInfo(name = "vehicle_id") val vehicleId: String?,
     @ColumnInfo(name = "shift_id") val shiftId: String?,
@@ -97,6 +102,11 @@ data class ShiftEntity(
     @ColumnInfo(name = "started_at") val startedAt: Long,
     @ColumnInfo(name = "ended_at") val endedAt: Long?,
     val label: String?,
+    /**
+     * The drive home at the end. Nullable, and null is meaningful: it means
+     * the driver chose not to count it, not that it was zero.
+     */
+    @ColumnInfo(name = "home_milli_miles") val homeMilliMiles: Long? = null,
     @ColumnInfo(name = "vehicle_id") val vehicleId: String?,
     val notes: String?,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,

@@ -37,7 +37,9 @@ One row per offer, from the moment it appears to whatever became of it.
 | `base_pay_cents` | INTEGER, null | actually received, before tips |
 | `tips_cents` | INTEGER, null | |
 | `incentives_cents` | INTEGER, null | |
-| `actual_milli_miles` | INTEGER, null | really driven, pickup drive included |
+| `pickup_milli_miles` | INTEGER, null | the unpaid drive **to** the store |
+| `actual_milli_miles` | INTEGER, null | the delivery itself, pickup to customer |
+| `return_milli_miles` | INTEGER, null | the unpaid drive **away** afterwards |
 | `vehicle_id` | TEXT, null | |
 | `shift_id` | TEXT, null | |
 | `notes` | TEXT, null | up to 2,000 characters |
@@ -86,12 +88,23 @@ loud and asks for the last four digits instead.
 | `started_at` | INTEGER | epoch ms |
 | `ended_at` | INTEGER, null | null means still running |
 | `label`, `notes` | TEXT, null | |
+| `home_milli_miles` | INTEGER, null | the drive home at the end. **Null is meaningful**: see below |
 | `vehicle_id` | TEXT, null | |
 | `deleted_at` | INTEGER, null | |
 | `created_at`, `updated_at` | INTEGER | epoch ms |
 
 Indexed on `started_at`, `deleted_at`. At most one row has a null `ended_at`;
 starting a shift closes any that was left running.
+
+`home_milli_miles` is null when the driver chose **not** to count the run home
+— they treat it as commuting, or they were not going straight back. That is a
+different thing from a zero-mile drive home, and the difference is preserved
+all the way into the export, where the cell is left blank. Nothing is ever
+estimated into this column.
+
+The three mileage columns on `trips` plus this one are the four legs of a
+delivery; only the delivery leg is paid for. See
+[CALCULATIONS.md](CALCULATIONS.md) sections 5 and 8a.
 
 ## `services`
 

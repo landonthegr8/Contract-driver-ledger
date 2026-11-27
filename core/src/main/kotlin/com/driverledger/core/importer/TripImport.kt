@@ -31,7 +31,9 @@ enum class TripField(val label: String, val required: Boolean = false) {
     TIPS("Tips"),
     INCENTIVES("Incentives"),
     OFFERED_MILES("Offer-stated miles"),
-    ACTUAL_MILES("Actual miles"),
+    PICKUP_MILES("Miles to pickup"),
+    ACTUAL_MILES("Delivery miles"),
+    RETURN_MILES("Return miles"),
     NOTES("Notes"),
 }
 
@@ -190,7 +192,12 @@ class TripImporter(
         }
 
         val miles = mutableMapOf<TripField, Miles>()
-        for (field in listOf(TripField.OFFERED_MILES, TripField.ACTUAL_MILES)) {
+        for (field in listOf(
+            TripField.OFFERED_MILES,
+            TripField.PICKUP_MILES,
+            TripField.ACTUAL_MILES,
+            TripField.RETURN_MILES,
+        )) {
             val text = raw(field) ?: continue
             val distance = Miles.parseOrNull(text)
                 ?: return fail(field, "\"$text\" is not a distance in miles.")
@@ -221,6 +228,8 @@ class TripImporter(
                     offeredAt = offeredAt,
                     offeredPay = money[TripField.OFFERED_PAY] ?: Money.ZERO,
                     offeredMiles = miles[TripField.OFFERED_MILES],
+                    pickupMiles = miles[TripField.PICKUP_MILES],
+                    returnMiles = miles[TripField.RETURN_MILES],
                     acceptedAt = times[TripField.ACCEPTED_AT],
                     startedAt = times[TripField.STARTED_AT],
                     completedAt = times[TripField.COMPLETED_AT],

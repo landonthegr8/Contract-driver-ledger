@@ -14,15 +14,34 @@ The records behind the export live in
 the test suite as well, which is why their timestamps are fixed rather than
 relative to today: the same figures come out on any machine, on any day.
 
-Totals in the sample export, all checked by hand and by the test suite:
+Totals in the sample export, all checked by hand, by the test suite, and by
+`tools/verify_export.py` reading the file back with openpyxl:
 
 | Figure | Value |
 | --- | --- |
 | Offered pay | $90.20 |
 | Paid to the driver | $74.60 |
-| Fuel | $5.70 |
-| All direct costs | $19.48 |
+| Fuel | $10.78 |
+| All direct costs | $19.48 trip costs + $14.99 on the unpaid legs = $34.47 |
 | Share of standing charges | $46.00 |
-| Kept after costs | $9.12 |
-| Miles driven | 54.1 |
-| Miles the offers claimed | 49.5 |
+| Cost of the one counted drive home | $2.60 |
+| **Kept after costs** | **−$8.47** |
+
+And the mileage, which is the point of the sample:
+
+| Leg | Miles | Paid? |
+| --- | --- | --- |
+| To the pickups | 22.1 | no |
+| The deliveries | 54.1 | yes |
+| Away again | 26.3 | no |
+| Home, on the one night it was counted | 8.4 | no |
+| **All driving** | **110.9** | — |
+| What the offers claimed | 49.5 | — |
+
+**51.2% of the driving was unpaid.** Costed on the delivery legs alone the
+weekend clears $9.12; counted honestly it loses $8.47. Same pay, same offers —
+the difference is 56.8 miles of fuel and wear that nobody paid for.
+
+The two shifts deliberately differ: Friday went straight home and counted the
+8.4 miles, Saturday stopped for shopping and left it blank. Both are realistic
+and the app treats blank as "not counted" rather than as zero.

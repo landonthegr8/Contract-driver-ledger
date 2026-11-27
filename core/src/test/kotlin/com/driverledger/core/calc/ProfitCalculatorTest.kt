@@ -21,6 +21,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -253,6 +254,164 @@ class ProfitCalculatorTest {
         val result = lonely.compute(listOf(trip("t1", vehicleId = null))).single()
         assertEquals(Money.ZERO, result.fuelCost)
         assertTrue(CalculationWarning.NO_VEHICLE in result.warnings)
+    }
+
+    // ---- the four legs ------------------------------------------------------
+
+    @Test
+    fun `fuel and per-mile costs are charged on all three trip legs`() {
+        val rules = listOf(
+            CostRule.perMile("r1", "Maintenance", MoneyPerMile.fromBigDecimal(BigDecimal("0.10")))
+        )
+        // 3 to the pickup, 10 delivering, 4 away again = 17 miles.
+        // Fuel is 0.10 a mile and maintenance another 0.10, so 17 * 0.20 = 3.40.
+        val result = calculator(rules).compute(
+            listOf(trip("t1").copy(pickupMiles = Miles.parse("3.0"), returnMiles = Miles.parse("4.0")))
+        ).single()
+
+        assertEquals(Miles.parse("17.0"), result.billableMiles)
+        assertEquals(Miles.parse("7.0"), result.unpaidMiles)
+        assertEquals(Money.parse("1.70"), result.fuelCost)
+        assertEquals(Money.parse("3.40"), result.directCosts)
+        assertEquals(Money.parse("6.60"), result.netProfit)
+    }
+
+    @Test
+    fun `the unpaid legs do not change what the offer is compared against`() {
+        val result = calculator().compute(
+            listOf(trip("t1").copy(pickupMiles = Miles.parse("3.0"), returnMiles = Miles.parse("4.0")))
+        ).single()
+
+        // The offer claimed 9 and the delivery was 10, so it understated by 1.
+        // The 7 unpaid miles are not part of that comparison: the offer never
+        // claimed to cover them.
+        assertEquals(Miles.parse("1.0"), result.mileageVariance)
+        assertEquals(Miles.parse("10.0"), result.earningMiles)
+    }
+
+    @Test
+    fun `the unpaid share is worked out across every mile`() {
+        val result = calculator().compute(
+            listOf(trip("t1").copy(pickupMiles = Miles.parse("5.0"), returnMiles = Miles.parse("5.0")))
+        ).single()
+        // 10 unpaid out of 20 driven.
+        assertEquals(BigDecimal("0.5000"), result.unpaidMileageShare)
+    }
+
+    @Test
+    fun `a leg left out stays out instead of becoming a zero`() {
+        val onlyDelivery = calculator().compute(listOf(trip("t1"))).single()
+        assertNull(onlyDelivery.pickupMiles)
+        assertNull(onlyDelivery.returnMiles)
+        assertNull(onlyDelivery.unpaidMiles)
+        // No unpaid mileage recorded means the share is unknown, not zero: a
+        // 0% would read as "none of my driving was unpaid", which is a claim.
+        assertNull(onlyDelivery.unpaidMileageShare)
+        assertEquals(Miles.parse("10.0"), onlyDelivery.billableMiles)
+    }
+
+    @Test
+    fun `a trip with only an unpaid leg recorded still costs fuel`() {
+        val result = calculator().compute(
+            listOf(
+                trip("t1", offeredMiles = null, actualMiles = null)
+                    .copy(returnMiles = Miles.parse("6.0"))
+            )
+        ).single()
+        assertEquals(Miles.parse("6.0"), result.billableMiles)
+        assertEquals(Money.parse("0.60"), result.fuelCost)
+    }
+
+    @Test
+    fun `a negative leg is refused`() {
+        assertFailsWith<IllegalArgumentException> {
+            trip("t1").copy(pickupMiles = Miles.parse("-1"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            trip("t1").copy(returnMiles = Miles.parse("-1"))
+        }
+    }
+
+    @Test
+    fun `a declined offer reports no miles driven, whatever it claimed`() {
+        val declined = trip("t1", status = TripStatus.DECLINED)
+            .copy(pickupMiles = Miles.parse("3.0"))
+        val result = calculator().compute(listOf(declined)).single()
+
+        // The offer's 9 claimed miles are kept for the acceptance rate, but no
+        // car moved, so nothing is reported as driven and nothing is costed.
+        assertNull(result.billableMiles)
+        assertEquals(Money.ZERO, result.totalOverhead)
+        assertEquals(Miles.parse("9.0"), result.offeredMiles)
+    }
+
+    // ---- the drive home, which belongs to the shift -------------------------
+
+    @Test
+    fun `a recorded drive home is costed on fuel and per-mile rules only`() {
+        val rules = listOf(
+            CostRule.perMile("r1", "Maintenance", MoneyPerMile.fromBigDecimal(BigDecimal("0.10"))),
+            CostRule.perTrip("r2", "Bags", Money.parse("5.00")),
+            CostRule.perHour("r3", "Phone", MoneyPerHour.fromBigDecimal(BigDecimal("9.00"))),
+            insurance,
+        )
+        val shift = com.driverledger.core.model.Shift(
+            id = "s1",
+            startedAt = day1,
+            endedAt = day1.plus(Duration.ofHours(4)),
+            homeMiles = Miles.parse("10.0"),
+            vehicleId = car.id,
+        )
+        val figures = calculator(rules).computeShifts(listOf(shift)).single()
+
+        // 10 miles at 0.10 fuel + 0.10 maintenance. The per-trip, per-hour and
+        // standing charges are deliberately absent: no trip was being done,
+        // the clock had stopped, and the standing charge is already shared
+        // across the trips.
+        assertEquals(Money.parse("2.00"), figures.commuteCost)
+        assertEquals(Money.parse("1.00"), figures.fuelCost)
+        assertEquals(setOf("r1"), figures.costLines.mapNotNull { it.ruleId }.toSet())
+    }
+
+    @Test
+    fun `a shift with no drive home recorded costs nothing extra`() {
+        val shift = com.driverledger.core.model.Shift(
+            id = "s1",
+            startedAt = day1,
+            endedAt = day1.plus(Duration.ofHours(4)),
+            homeMiles = null,
+            vehicleId = car.id,
+        )
+        val figures = calculator().computeShifts(listOf(shift)).single()
+        assertEquals(Money.ZERO, figures.commuteCost)
+        assertNull(figures.homeMiles)
+        assertTrue(figures.costLines.isEmpty())
+    }
+
+    @Test
+    fun `a zero drive home is treated the same as none`() {
+        val shift = com.driverledger.core.model.Shift(
+            id = "s1",
+            startedAt = day1,
+            homeMiles = Miles.ZERO,
+            vehicleId = car.id,
+        )
+        assertEquals(Money.ZERO, calculator().computeShifts(listOf(shift)).single().commuteCost)
+    }
+
+    @Test
+    fun `computeShifts returns one result per shift, in order`() {
+        val shifts = (1..3).map { index ->
+            com.driverledger.core.model.Shift(
+                id = "s$index",
+                startedAt = day1.plus(Duration.ofDays(index.toLong())),
+                homeMiles = if (index == 2) Miles.parse("5.0") else null,
+                vehicleId = car.id,
+            )
+        }
+        val figures = calculator().computeShifts(shifts)
+        assertEquals(listOf("s1", "s2", "s3"), figures.map { it.shiftId })
+        assertEquals(listOf(false, true, false), figures.map { it.commuteCost.isPositive })
     }
 
     // ---- which records count ------------------------------------------------

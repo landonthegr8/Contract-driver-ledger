@@ -212,9 +212,15 @@ private fun TripRow(
                         valueColor = lossColor,
                     )
                     KeyValueRow(
-                        label = "Miles (offer said ${Format.milesPlain(trip.offeredMiles)})",
-                        value = Format.miles(trip.actualMiles),
+                        label = "All miles (offer said ${Format.milesPlain(trip.offeredMiles)})",
+                        value = Format.miles(economics.billableMiles),
                     )
+                    economics.unpaidMiles?.takeIf { it.isPositive }?.let { unpaid ->
+                        KeyValueRow(
+                            label = "  of which unpaid",
+                            value = Format.miles(unpaid),
+                        )
+                    }
                     KeyValueRow("Time on trip", Format.duration(economics.duration))
                 } else {
                     KeyValueRow(

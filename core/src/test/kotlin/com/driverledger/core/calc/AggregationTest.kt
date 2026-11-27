@@ -38,20 +38,64 @@ class AggregationTest {
     }
 
     @Test
-    fun `totals are the sum of the per-trip figures, not a separate calculation`() {
+    fun `totals are the sum of the per-trip figures, plus the shift's own costs`() {
         val overall = ledger.overall()
+
+        // Pay is purely a per-trip matter.
         assertEquals(
             ledger.trips.map { it.economics.grossEarnings }.sumOfMoney(),
             overall.grossEarnings,
         )
+
+        // Costs are not. A drive home belongs to the night, not to any one
+        // trip, so it is added at this level and never smeared across trips.
+        // That is what keeps a trip's own profit a property of that trip.
         assertEquals(
-            ledger.trips.map { it.economics.netProfit }.sumOfMoney(),
-            overall.netProfit,
-        )
-        assertEquals(
-            ledger.trips.map { it.economics.totalOverhead }.sumOfMoney(),
+            ledger.trips.map { it.economics.totalOverhead }.sumOfMoney() + overall.commuteCosts,
             overall.totalOverhead,
         )
+        assertEquals(
+            ledger.trips.map { it.economics.netProfit }.sumOfMoney() - overall.commuteCosts,
+            overall.netProfit,
+        )
+    }
+
+    @Test
+    fun `a drive home is counted only for the shift that recorded one`() {
+        val summaries = ledger.shiftSummaries().toMap()
+        val friday = summaries.keys.single { it.id == "shift-fri" }
+        val saturday = summaries.keys.single { it.id == "shift-sat" }
+
+        // Friday went straight home and counted it.
+        assertEquals(Miles.parse("8.4"), summaries[friday]!!.commuteMiles)
+        assertTrue(summaries[friday]!!.commuteCosts.isPositive)
+
+        // Saturday stopped for shopping, so nothing was counted — and nothing
+        // was invented in its place.
+        assertEquals(Miles.ZERO, summaries[saturday]!!.commuteMiles)
+        assertEquals(Money.ZERO, summaries[saturday]!!.commuteCosts)
+
+        // The two shifts account for the whole figure.
+        assertEquals(
+            ledger.overall().commuteCosts,
+            summaries.values.map { it.commuteCosts }.sumOfMoney(),
+        )
+    }
+
+    @Test
+    fun `the drive home does not change any trip's own profit`() {
+        val withCommute = ledger.trips.associate { it.trip.id to it.economics.netProfit }
+        val withoutCommute = Ledger.build(
+            trips = DemoData.trips,
+            shifts = DemoData.shifts.map { it.copy(homeMiles = null) },
+            services = DemoData.services,
+            vehicles = DemoData.vehicles,
+            fuelPurchases = DemoData.fuelPurchases,
+            costRules = DemoData.costRules,
+            zone = DemoData.ZONE,
+        ).trips.associate { it.trip.id to it.economics.netProfit }
+
+        assertEquals(withCommute, withoutCommute)
     }
 
     @Test

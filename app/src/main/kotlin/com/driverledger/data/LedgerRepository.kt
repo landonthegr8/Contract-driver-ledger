@@ -9,6 +9,7 @@ import com.driverledger.core.model.Ids
 import com.driverledger.core.model.Shift
 import com.driverledger.core.model.Trip
 import com.driverledger.core.model.Vehicle
+import com.driverledger.core.money.Miles
 import com.driverledger.core.store.LedgerSnapshot
 import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
@@ -243,12 +244,47 @@ class LedgerRepository(
         WriteOutcome.Saved("Shift started.")
     }
 
-    suspend fun endOpenShift(): WriteOutcome = write("shift") {
+    /**
+     * Ends the running shift, optionally recording the drive home.
+     *
+     * [homeMiles] of null means the driver chose not to count the run home —
+     * they were not going straight back, or they do not treat commuting as
+     * business mileage. Null is stored as null, never as zero, so the
+     * difference between "none" and "not counted" survives into the export.
+     */
+    suspend fun endOpenShift(homeMiles: Miles? = null): WriteOutcome = write("shift") {
         val open = database.shifts().openShift()
             ?: return@write WriteOutcome.Refused("No shift is running.")
-        database.shifts().close(open.id, clock().toEpochMilli())
-        WriteOutcome.Saved("Shift ended.")
+        val now = clock()
+        val ended = open.toModel().copy(
+            endedAt = now,
+            homeMiles = homeMiles,
+            updatedAt = now,
+        )
+        database.shifts().upsert(ended.toEntity())
+        WriteOutcome.Saved(
+            if (homeMiles != null) {
+                "Shift ended, with ${homeMiles.toBigDecimal().stripTrailingZeros().toPlainString()} " +
+                    "miles home counted."
+            } else {
+                "Shift ended."
+            }
+        )
     }
+
+    /** Changes the recorded drive home for a shift after the fact. */
+    suspend fun setShiftHomeMiles(shiftId: String, homeMiles: Miles?): WriteOutcome =
+        write("shift") {
+            val existing = database.shifts().all().firstOrNull { it.id == shiftId }
+                ?: return@write WriteOutcome.Refused("That shift is no longer there.")
+            val now = clock()
+            database.shifts().upsert(
+                existing.toModel().copy(homeMiles = homeMiles, updatedAt = now).toEntity()
+            )
+            WriteOutcome.Saved(
+                if (homeMiles == null) "Drive home no longer counted." else "Drive home saved."
+            )
+        }
 
     suspend fun saveShift(shift: Shift): WriteOutcome = write("shift") {
         database.shifts().upsert(shift.copy(updatedAt = clock()).toEntity())

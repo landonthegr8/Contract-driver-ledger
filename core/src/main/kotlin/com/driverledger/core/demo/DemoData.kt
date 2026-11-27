@@ -134,19 +134,26 @@ object DemoData {
     // ---- shifts and trips ---------------------------------------------------
 
     val shifts: List<Shift> = listOf(
+        // Friday: straight home afterwards, so the run home is counted.
         Shift(
             id = "shift-fri",
             startedAt = FRIDAY,
             endedAt = at(FRIDAY, 285),
             label = "Friday dinner",
+            homeMiles = Miles.parse("8.4"),
             vehicleId = vehicle.id,
         ),
+        // Saturday: stopped for groceries on the way, so the drive home is
+        // deliberately left out rather than guessed at. Both cases appear in
+        // the sample on purpose.
         Shift(
             id = "shift-sat",
             startedAt = SATURDAY,
             endedAt = at(SATURDAY, 240),
             label = "Saturday dinner",
+            homeMiles = null,
             vehicleId = vehicle.id,
+            notes = "Shopping on the way back, so not counting the drive home",
         ),
     )
 
@@ -157,6 +164,7 @@ object DemoData {
             offerMinute = 6, minutes = 22,
             offeredPay = "7.25", basePay = "2.75", tips = "6.00", incentives = "0.00",
             offeredMiles = "4.2", actualMiles = "5.8",
+            toPickup = "2.1", back = "1.8",
         ),
         declined(
             id = "trip-2", service = "svc-ue", shift = "shift-fri", base = FRIDAY,
@@ -167,12 +175,14 @@ object DemoData {
             offerMinute = 44, minutes = 31,
             offeredPay = "11.40", basePay = "4.10", tips = "8.50", incentives = "1.50",
             offeredMiles = "8.1", actualMiles = "9.4",
+            toPickup = "3.4", back = "2.6",
         ),
         completed(
             id = "trip-4", service = "svc-dash", shift = "shift-fri", base = FRIDAY,
             offerMinute = 92, minutes = 18,
             offeredPay = "6.00", basePay = "2.50", tips = "3.00", incentives = "0.00",
             offeredMiles = "3.0", actualMiles = "3.4",
+            toPickup = "1.2", back = "2.9",
         ),
         declined(
             id = "trip-5", service = "svc-gh", shift = "shift-fri", base = FRIDAY,
@@ -183,12 +193,14 @@ object DemoData {
             offerMinute = 139, minutes = 12,
             basePay = "3.00", offeredPay = "8.50",
             offeredMiles = "5.5", actualMiles = "2.7",
+            toPickup = "2.7", back = "2.7",
         ),
         completed(
             id = "trip-7", service = "svc-gh", shift = "shift-fri", base = FRIDAY,
             offerMinute = 171, minutes = 26,
             offeredPay = "9.75", basePay = "3.50", tips = "7.25", incentives = "0.00",
             offeredMiles = "6.8", actualMiles = "7.1",
+            toPickup = "2.8", back = "3.3",
         ),
         // A trip with the pay not filled in yet: the app must cope, not crash.
         Trip(
@@ -201,7 +213,9 @@ object DemoData {
             acceptedAt = at(FRIDAY, 215),
             startedAt = at(FRIDAY, 216),
             completedAt = at(FRIDAY, 235),
+            pickupMiles = Miles.parse("1.6"),
             actualMiles = Miles.parse("3.1"),
+            returnMiles = Miles.parse("2.4"),
             vehicleId = "veh-1",
             shiftId = "shift-fri",
             notes = "Pay still to check on the app",
@@ -213,12 +227,14 @@ object DemoData {
             offerMinute = 11, minutes = 24,
             offeredPay = "8.00", basePay = "3.00", tips = "7.00", incentives = "2.00",
             offeredMiles = "5.0", actualMiles = "6.3",
+            toPickup = "1.9", back = "2.2",
         ),
         completed(
             id = "trip-10", service = "svc-gh", shift = "shift-sat", base = SATURDAY,
             offerMinute = 48, minutes = 29,
             offeredPay = "12.10", basePay = "4.60", tips = "9.00", incentives = "0.00",
             offeredMiles = "9.4", actualMiles = "11.2",
+            toPickup = "4.1", back = "3.8",
         ),
         declined(
             id = "trip-11", service = "svc-ue", shift = "shift-sat", base = SATURDAY,
@@ -229,6 +245,7 @@ object DemoData {
             offerMinute = 95, minutes = 21,
             offeredPay = "7.40", basePay = "2.90", tips = "4.00", incentives = "0.00",
             offeredMiles = "4.6", actualMiles = "5.1",
+            toPickup = "2.3", back = "4.6",
         ),
         // An offer recorded and not yet decided on.
         Trip(
@@ -247,6 +264,7 @@ object DemoData {
             offerMinute = 160, minutes = 15,
             offeredPay = "99.00", basePay = "99.00", tips = "99.00", incentives = "0.00",
             offeredMiles = "90.0", actualMiles = "90.0",
+            toPickup = "5.0", back = "5.0",
         ).copy(deletedAt = at(SATURDAY, 200), notes = "Entered twice by mistake"),
     )
 
@@ -275,6 +293,8 @@ object DemoData {
         incentives: String,
         offeredMiles: String,
         actualMiles: String,
+        toPickup: String,
+        back: String,
     ): Trip = Trip(
         id = id,
         serviceId = service,
@@ -288,7 +308,9 @@ object DemoData {
         basePay = Money.parse(basePay),
         tips = Money.parse(tips),
         incentives = Money.parse(incentives),
+        pickupMiles = Miles.parse(toPickup),
         actualMiles = Miles.parse(actualMiles),
+        returnMiles = Miles.parse(back),
         vehicleId = vehicle.id,
         shiftId = shift,
     )
@@ -323,6 +345,8 @@ object DemoData {
         offeredPay: String,
         offeredMiles: String,
         actualMiles: String,
+        toPickup: String,
+        back: String,
     ): Trip = Trip(
         id = id,
         serviceId = service,
@@ -336,7 +360,9 @@ object DemoData {
         basePay = Money.parse(basePay),
         tips = Money.ZERO,
         incentives = Money.ZERO,
+        pickupMiles = Miles.parse(toPickup),
         actualMiles = Miles.parse(actualMiles),
+        returnMiles = Miles.parse(back),
         vehicleId = vehicle.id,
         shiftId = shift,
         notes = "Store cancelled after I arrived",

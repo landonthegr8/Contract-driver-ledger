@@ -79,9 +79,20 @@ costs nothing, but it still counts towards your acceptance rate.
 - **Base pay received** — what the platform paid, before tips.
 - **Tip** — often different from what the offer suggested.
 - **Bonus or promotion** — peak pay, challenges, and the rest.
-- **Miles you actually drove** — including the drive to the pickup. This is the
-  one number that most changes what a trip was worth.
 - **When you finished** — gives the app your real hourly rate.
+
+**The driving** is its own section, with three boxes:
+
+- **Miles driving to the pickup** — from wherever you were to the store.
+- **Miles from pickup to the customer** — the leg the offer's mileage is about.
+- **Miles driving away afterwards** — to the next store, or back to your zone.
+
+A platform pays for the middle one. All three cost you the same fuel and the
+same wear, and all three are costed identically here. The app adds them up as
+you type so you can see the real total.
+
+**Count each mile once.** If the drive away doubles as the drive to your next
+pickup, put it on one trip or the other, not both.
 
 **Leave anything you do not know.** A blank field stays unknown; it does not
 become a zero. Trips with gaps show up under "Needs filling in" so you can
@@ -122,6 +133,20 @@ figure you entered rather than one it measured.
 ## Shifts
 
 Tap **Start shift** when you log on, **End shift** when you log off.
+
+When you end a shift the app asks one question: **how many miles home?**
+
+That one is genuinely your call, so there are two buttons and neither is a
+cancel. Leave it blank and tap **Don't count it** if you think of the run home
+as ordinary commuting, or if you are not going straight back — stopping for
+groceries makes that driving nothing to do with the job. Enter the miles and
+tap **End shift** to have them costed like any other mile. If you did detour,
+enter just the direct-route part.
+
+Whatever you enter is charged for fuel and per-mile wear. It is not charged
+per-trip or per-hour, and it takes no share of a standing charge, because no
+trip was being done and the clock had stopped. It is counted against the shift,
+so it never changes what any individual trip was worth.
 
 This changes the hourly figure, and it is the honest version. Without a shift,
 the app can only count time spent on trips, which ignores every minute spent

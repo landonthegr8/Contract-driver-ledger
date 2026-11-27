@@ -3,6 +3,7 @@ package com.driverledger.core.calc
 import com.driverledger.core.model.CostBasis
 import com.driverledger.core.model.CostRule
 import com.driverledger.core.model.FixedCostAllocation
+import com.driverledger.core.model.Shift
 import com.driverledger.core.model.Trip
 import com.driverledger.core.money.Miles
 import com.driverledger.core.money.Money
@@ -62,6 +63,67 @@ class ProfitCalculator(
     /** Works out one trip on its own. Standing charges are not included. */
     fun computeOne(trip: Trip): TripEconomics = computeDirect(trip).economics
 
+    /**
+     * Works out what each shift cost beyond its trips: the drive home, when
+     * the driver chose to count it.
+     *
+     * A shift with no mileage home comes back as [ShiftEconomics.none], so the
+     * list always lines up with the shifts passed in.
+     */
+    fun computeShifts(shifts: List<Shift>): List<ShiftEconomics> =
+        shifts.map { shift -> computeShift(shift) }
+
+    private fun computeShift(shift: Shift): ShiftEconomics {
+        val miles = shift.homeMiles
+        if (miles == null || !miles.isPositive) return ShiftEconomics.none(shift.id)
+
+        val warnings = linkedSetOf<CalculationWarning>()
+        val vehicleId = shift.vehicleId ?: defaultVehicleId
+        // Counted at the moment the shift ended, which is when the drive home
+        // happened. A shift still running is costed at its start.
+        val moment = shift.endedAt ?: shift.startedAt
+        val date = Periods.dateOf(moment, zone)
+
+        val lines = mutableListOf<CostLine>()
+
+        val fuelRate = if (vehicleId == null) {
+            warnings.add(CalculationWarning.NO_VEHICLE)
+            FuelRate.UNAVAILABLE
+        } else {
+            fuelModels[vehicleId]?.rateAt(moment) ?: FuelRate.UNAVAILABLE
+        }
+        if (fuelRate.source == FuelCostSource.UNAVAILABLE) {
+            if (vehicleId != null) warnings.add(CalculationWarning.FUEL_COST_UNAVAILABLE)
+        } else {
+            lines.add(
+                CostLine(
+                    label = TripEconomics.FUEL_LABEL,
+                    amount = fuelRate.costPerMile.costOf(miles),
+                    basis = CostBasis.PER_MILE,
+                    ruleId = null,
+                )
+            )
+        }
+
+        // Only per-mile rules apply. No trip was being done, so a per-trip
+        // cost makes no sense; the clock had stopped, so neither does a
+        // per-hour one; and a standing charge is already shared across trips.
+        for (rule in rules.filter { it.appliesOn(date, vehicleId) }) {
+            if (rule.basis != CostBasis.PER_MILE) continue
+            val rate = rule.perMile ?: continue
+            if (rate.isZero) continue
+            lines.add(CostLine(rule.label, rate.costOf(miles), rule.basis, rule.id))
+        }
+
+        return ShiftEconomics(
+            shiftId = shift.id,
+            homeMiles = miles,
+            fuelRate = fuelRate,
+            costLines = lines.toList(),
+            warnings = warnings,
+        )
+    }
+
     // ---- pass one -----------------------------------------------------------
 
     private class Partial(val tripId: String, val economics: TripEconomics)
@@ -78,6 +140,8 @@ class ProfitCalculator(
             trip.offeredMiles != null -> MileageSource.OFFER_STATED
             else -> MileageSource.NONE
         }
+        // Costs are worked out from every mile the trip put on the car,
+        // including the unpaid drive back.
         val miles = trip.billableMiles
         val duration = trip.activeDuration
         val earns = trip.status.countsInEarnings
@@ -171,6 +235,10 @@ class ProfitCalculator(
             tips = trip.tips ?: Money.ZERO,
             incentives = trip.incentives ?: Money.ZERO,
             grossEarnings = trip.grossEarnings,
+            pickupMiles = trip.pickupMiles,
+            earningMiles = trip.earningMiles,
+            returnMiles = trip.returnMiles,
+            unpaidMiles = trip.unpaidMiles,
             billableMiles = miles,
             mileageSource = mileageSource,
             offeredMiles = trip.offeredMiles,

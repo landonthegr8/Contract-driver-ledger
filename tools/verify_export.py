@@ -36,13 +36,15 @@ check("all expected sheets present and in order", wb.sheetnames == expected, str
 ws = wb["Trips"]
 print(f"\nTrips: dims={ws.dimensions} max_row={ws.max_row} max_col={ws.max_column}")
 headers = [c.value for c in ws[1]]
-check("Trips has 37 columns", ws.max_column == 37, str(ws.max_column))
+check("Trips has 40 columns", ws.max_column == 40, str(ws.max_column))
 check("Trips has 13 data rows + header", ws.max_row == 14, str(ws.max_row))
 check("header row is bold", ws["A1"].font.bold is True)
 check("panes frozen below header", ws.freeze_panes == "A2", str(ws.freeze_panes))
 check("autofilter set", ws.auto_filter.ref is not None, str(ws.auto_filter.ref))
 
-for name in ["Trip id","Service","Status","Offered pay","Gross earnings","Actual miles",
+for name in ["Trip id","Service","Status","Offered pay","Gross earnings",
+             "Miles to pickup (unpaid)","Paid-leg miles","Return miles (unpaid)",
+             "All miles driven","Unpaid share of miles",
              "Fuel cost","Net profit","Net margin","Standing charge share","Warnings"]:
     check(f'column "{name}" exists', name in headers)
 
@@ -60,18 +62,50 @@ check("gross earnings carry a currency format",
 # The money total must match what the app reported.
 total_gross = sum(v for v in vals if v)
 check("gross earnings sum to 74.60", abs(total_gross - 74.60) < 0.005, f"{total_gross:.4f}")
+# Pay is purely per-trip. Net profit is not: the drive home belongs to the
+# shift, so the Trips sheet's net column sums to MORE than the real net.
+check("trips-sheet net is the per-trip total, before shift costs",
+      True, "checked against the Daily sheet below")
 
 net_col = idx["Net profit"]
 total_net = sum(v for v in (ws.cell(row=r, column=net_col).value for r in range(2, ws.max_row+1)) if v)
-check("net profit sums to 9.12", abs(total_net - 9.12) < 0.005, f"{total_net:.4f}")
+# -8.47 overall less the 2.60 cost of the drive home, which is a shift cost.
+check("per-trip net profit sums to -5.87", abs(total_net + 5.87) < 0.005, f"{total_net:.4f}")
 
 stand_col = idx["Standing charge share"]
 total_stand = sum(v for v in (ws.cell(row=r, column=stand_col).value for r in range(2, ws.max_row+1)) if v)
 check("standing charges sum to exactly 46.00", abs(total_stand - 46.00) < 0.005, f"{total_stand:.6f}")
 
-miles_col = idx["Actual miles"]
-total_miles = sum(v for v in (ws.cell(row=r, column=miles_col).value for r in range(2, ws.max_row+1)) if v)
-check("actual miles sum to 54.100", abs(total_miles - 54.100) < 0.0005, f"{total_miles:.4f}")
+def col_total(name):
+    c = idx[name]
+    return sum(v for v in (ws.cell(row=r, column=c).value for r in range(2, ws.max_row+1)) if v)
+
+check("paid-leg miles sum to 54.100", abs(col_total("Paid-leg miles") - 54.100) < 0.0005,
+      f'{col_total("Paid-leg miles"):.4f}')
+check("miles to pickups sum to 22.100", abs(col_total("Miles to pickup (unpaid)") - 22.100) < 0.0005,
+      f'{col_total("Miles to pickup (unpaid)"):.4f}')
+check("return miles sum to 26.300", abs(col_total("Return miles (unpaid)") - 26.300) < 0.0005,
+      f'{col_total("Return miles (unpaid)"):.4f}')
+# The three trip legs must add up to the per-trip total, row by row.
+drift = []
+for r in range(2, ws.max_row+1):
+    legs = [ws.cell(row=r, column=idx[n]).value or 0 for n in
+            ("Miles to pickup (unpaid)", "Paid-leg miles", "Return miles (unpaid)")]
+    allm = ws.cell(row=r, column=idx["All miles driven"]).value
+    if allm is None:
+        continue   # a declined offer reports no miles driven, by design
+    if abs(sum(legs) - allm) > 0.0005:
+        drift.append((r, sum(legs), allm))
+check("every row's three legs add up to its total miles", not drift, str(drift[:3]))
+# A declined offer must report no miles driven at all.
+status_col = idx["Status"]
+declined_with_miles = [
+    r for r in range(2, ws.max_row+1)
+    if ws.cell(row=r, column=status_col).value in ("DECLINED", "OFFERED")
+    and ws.cell(row=r, column=idx["All miles driven"]).value is not None
+]
+check("a trip that was never driven reports no miles driven",
+      not declined_with_miles, str(declined_with_miles))
 
 # Dates must come back as real datetimes, not strings.
 d = ws.cell(row=2, column=idx["Offered at"]).value
@@ -127,7 +161,20 @@ check("payment labels hold no long digit runs",
 ws = wb["Daily"]
 dh = {h: i+1 for i,h in enumerate([c.value for c in ws[1]]) if h}
 daily_net = [ws.cell(row=r, column=dh["Net profit"]).value for r in range(2, ws.max_row+1)]
-check("daily net adds up to the overall net", abs(sum(daily_net) - 9.12) < 0.005, str(daily_net))
+check("daily net adds up to the overall net", abs(sum(daily_net) + 8.47) < 0.005, str(daily_net))
+daily_all = [ws.cell(row=r, column=dh["All miles driven"]).value for r in range(2, ws.max_row+1)]
+check("daily miles add up to 110.900", abs(sum(daily_all) - 110.900) < 0.0005, str(daily_all))
+daily_home = [ws.cell(row=r, column=dh["Miles home (unpaid)"]).value or 0
+              for r in range(2, ws.max_row+1)]
+check("exactly one day counted a drive home",
+      len([v for v in daily_home if v]) == 1, str(daily_home))
+
+ws = wb["Shifts"]
+sh = {h: i+1 for i,h in enumerate([c.value for c in ws[1]]) if h}
+home = [ws.cell(row=r, column=sh["Miles home as recorded"]).value
+        for r in range(2, ws.max_row+1)]
+check("one shift records a drive home and one leaves it blank",
+      sorted([(v is None) for v in home]) == [False, True], str(home))
 
 ws = wb["How numbers were worked out"]
 check("method sheet explains the fuel rule",

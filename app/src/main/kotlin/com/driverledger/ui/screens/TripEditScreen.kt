@@ -91,6 +91,8 @@ fun TripEditScreen(
     var tips by rememberSaveable { mutableStateOf("") }
     var incentives by rememberSaveable { mutableStateOf("") }
     var actualMiles by rememberSaveable { mutableStateOf("") }
+    var pickupMiles by rememberSaveable { mutableStateOf("") }
+    var returnMiles by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var dirty by rememberSaveable { mutableStateOf(false) }
 
@@ -119,6 +121,10 @@ fun TripEditScreen(
                 incentives = trip.incentives?.toPlainString() ?: ""
                 actualMiles = trip.actualMiles?.toBigDecimal()?.stripTrailingZeros()
                     ?.toPlainString() ?: ""
+                pickupMiles = trip.pickupMiles?.toBigDecimal()?.stripTrailingZeros()
+                    ?.toPlainString() ?: ""
+                returnMiles = trip.returnMiles?.toBigDecimal()?.stripTrailingZeros()
+                    ?.toPlainString() ?: ""
                 notes = trip.notes ?: ""
             }
         } else {
@@ -143,6 +149,8 @@ fun TripEditScreen(
     val incentivesProblem = incentives.problemAsMoney()
     val offeredMilesProblem = offeredMiles.problemAsMiles()
     val actualMilesProblem = actualMiles.problemAsMiles()
+    val pickupMilesProblem = pickupMiles.problemAsMiles()
+    val returnMilesProblem = returnMiles.problemAsMiles()
     val offeredAtProblem = when {
         offeredAtText.isBlank() -> "Needed. When did the offer come in?"
         Format.parseDateField(offeredAtText, zone) == null ->
@@ -159,7 +167,8 @@ fun TripEditScreen(
 
     val canSave = loaded && listOf(
         offeredPayProblem, basePayProblem, tipsProblem, incentivesProblem,
-        offeredMilesProblem, actualMilesProblem, offeredAtProblem, completedAtProblem,
+        offeredMilesProblem, actualMilesProblem, pickupMilesProblem, returnMilesProblem,
+        offeredAtProblem, completedAtProblem,
         serviceProblem,
     ).all { it == null }
 
@@ -275,13 +284,6 @@ fun TripEditScreen(
                         onValueChange = { incentives = it; markDirty() },
                         problem = incentivesProblem,
                     )
-                    DecimalField(
-                        label = Strings.FIELD_ACTUAL_MILES,
-                        value = actualMiles,
-                        onValueChange = { actualMiles = it; markDirty() },
-                        problem = actualMilesProblem,
-                        supporting = "Including the drive to the pickup",
-                    )
                     PlainField(
                         label = Strings.FIELD_COMPLETED_AT,
                         value = completedAtText,
@@ -289,6 +291,56 @@ fun TripEditScreen(
                         problem = completedAtProblem,
                         supporting = Strings.OPTIONAL_HINT,
                     )
+                }
+            }
+
+            if (status.countsInEarnings) {
+                SectionCard(
+                    title = Strings.DRIVING_SECTION,
+                    help = Strings.DRIVING_HELP,
+                ) {
+                    DecimalField(
+                        label = Strings.FIELD_PICKUP_MILES,
+                        value = pickupMiles,
+                        onValueChange = { pickupMiles = it; markDirty() },
+                        problem = pickupMilesProblem,
+                        supporting = Strings.PICKUP_HINT,
+                    )
+                    DecimalField(
+                        label = Strings.FIELD_ACTUAL_MILES,
+                        value = actualMiles,
+                        onValueChange = { actualMiles = it; markDirty() },
+                        problem = actualMilesProblem,
+                        supporting = Strings.DELIVERY_HINT,
+                    )
+                    DecimalField(
+                        label = Strings.FIELD_RETURN_MILES,
+                        value = returnMiles,
+                        onValueChange = { returnMiles = it; markDirty() },
+                        problem = returnMilesProblem,
+                        supporting = Strings.RETURN_HINT,
+                    )
+                    // The running total, so the unpaid share is visible while
+                    // typing rather than only afterwards on a report.
+                    val legs = listOf(pickupMiles, actualMiles, returnMiles)
+                        .mapNotNull { Miles.parseOrNull(it) }
+                    if (legs.isNotEmpty()) {
+                        val all = Miles.sum(legs)
+                        val unpaid = Miles.sum(
+                            listOf(pickupMiles, returnMiles).mapNotNull { Miles.parseOrNull(it) }
+                        )
+                        com.driverledger.ui.KeyValueRow(
+                            label = Strings.ALL_MILES,
+                            value = com.driverledger.ui.Format.miles(all),
+                            emphasise = true,
+                        )
+                        if (unpaid.isPositive && all.isPositive) {
+                            com.driverledger.ui.KeyValueRow(
+                                label = Strings.UNPAID_MILES,
+                                value = com.driverledger.ui.Format.miles(unpaid),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -330,6 +382,8 @@ fun TripEditScreen(
                         tips = Money.parseOrNull(tips),
                         incentives = Money.parseOrNull(incentives),
                         actualMiles = Miles.parseOrNull(actualMiles),
+                        pickupMiles = Miles.parseOrNull(pickupMiles),
+                        returnMiles = Miles.parseOrNull(returnMiles),
                         vehicleId = vehicleId,
                         shiftId = existing?.shiftId ?: shiftId,
                         notes = notes.takeIf { it.isNotBlank() },
