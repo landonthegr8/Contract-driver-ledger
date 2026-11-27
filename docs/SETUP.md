@@ -496,6 +496,33 @@ lets `:core:test` run with no Android SDK.
 If you see this error, something has moved a plugin declaration into a
 `plugins { ... }` block in the root build file. Move it back.
 
+### "Script compilation errors" in `app/build.gradle.kts`
+
+The build file itself is Kotlin, compiled by Gradle before any app code is
+touched, and two things about it are easy to get wrong. CI run 9 hit both at
+once.
+
+**`Unresolved reference: util`** on a line using `java.util.Properties()`.
+Inside a build script, `java` is not the Java package root — it is the Java
+plugin's extension object, so `java.util.anything` cannot resolve. Import the
+class at the top of the file instead:
+
+```kotlin
+import java.util.Properties
+```
+
+Imports are allowed above the `plugins { ... }` block. A *settings* script has
+no such extension, so the fully qualified form does work there; that is why
+`settings.gradle.kts` can still write `java.util.Properties()`.
+
+**A deprecation message reported as an error**, for example
+`'resourceConfigurations: MutableSet<String>' is deprecated`. Parts of the AGP
+DSL are deprecated at error level, which stops the script compiling rather
+than printing a warning. Either move to the replacement the message names, or
+delete the line if it was an optimisation you can live without. Do not assume
+the replacement DSL exists in this AGP version without checking it in a real
+build.
+
 ### A Kotlin or KSP version error
 
 This project pins Kotlin **2.4.21** with KSP **2.3.14**.

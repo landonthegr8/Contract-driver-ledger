@@ -1,3 +1,8 @@
+// `java` inside a build script resolves to the Java plugin extension, so a
+// fully qualified java.util.Properties does not compile here. It has to be
+// imported. CI run 9 failed on exactly that.
+import java.util.Properties
+
 plugins {
     // No versions here: they all come from pluginManagement in
     // settings.gradle.kts, so these four resolve together into one
@@ -12,8 +17,8 @@ plugins {
 android {
     namespace = "com.driverledger"
     compileSdk = libs.versions.compileSdk.get().toInt()
-    // buildToolsVersion is deliberately not pinned here. AGP 9.5's own default
-    // is 36.0.0 (developer.android.com/build/releases/gradle-plugin), and
+    // buildToolsVersion is deliberately not pinned here. AGP 8.13's own default
+    // is 35.0.0 (developer.android.com/build/releases/gradle-plugin), and
     // pinning it means every machine and every CI runner must have that exact
     // version installed or the build fails for a reason unrelated to the code.
 
@@ -25,12 +30,17 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Only English is shipped today. Listing it keeps the APK from
-        // carrying resource folders for languages that have no translations.
-        resourceConfigurations += setOf("en")
+        // There is deliberately no locale filter here. `resourceConfigurations`
+        // is an error-level deprecation in AGP 8.13.2, not a warning, and it
+        // failed CI run 9. Its replacement is androidResources.localeFilters,
+        // which is an APK-size optimisation worth doing once the app builds and
+        // the exact DSL has been verified against a real build -- it strips the
+        // translations that AndroidX libraries bring along. This app has only
+        // English strings of its own, so dropping the filter changes nothing a
+        // user can see.
     }
 
-    // Java 17 is what AGP 9.5 requires.
+    // Java 17 is what AGP 8.13 requires.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -46,7 +56,7 @@ android {
         // keystore.properties, and NEVER from a file committed to this
         // repository. See docs/SETUP.md for how to create a key.
         create("release") {
-            val properties = java.util.Properties()
+            val properties = Properties()
             val propertiesFile = rootProject.file("keystore.properties")
             if (propertiesFile.exists()) {
                 propertiesFile.inputStream().use { properties.load(it) }
