@@ -12,7 +12,7 @@ This matters more than anything else on this page, so it is at the top.
 
 | Part | Status |
 | --- | --- |
-| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 201 tests, all passing, on Kotlin 2.2.21 and Gradle 9.9.2. |
+| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 201 tests, all passing, on Kotlin 2.4.21 and Gradle 8.14.8. |
 | The exported spreadsheet | **Produced and verified**, including being read back by openpyxl, an unrelated library. |
 | The Android app (`app/`) — screens, database, export plumbing | **Written but never compiled.** See below. |
 | An installable `.apk` | **Never produced.** |
@@ -124,10 +124,10 @@ public.
 | --- | --- | --- |
 | A JDK | **17 or newer** | `java -version` |
 | Git | any | `git --version` |
-| Android SDK | platform 36, build-tools 36 | comes with Android Studio |
+| Android SDK | platform 36, build-tools 35 | comes with Android Studio |
 
 You do **not** need to install Gradle. The repository carries a wrapper
-(`./gradlew`) which downloads the exact right version — 9.9.2 — the first time
+(`./gradlew`) which downloads the exact right version — 8.14.8 — the first time
 you run it. Its checksum is pinned in
 `gradle/wrapper/gradle-wrapper.properties`, so a tampered download is refused.
 
@@ -325,10 +325,9 @@ higher**, in force since 31 August 2026 (checked 2026-11-27 at
 **API 36**, which meets it.
 
 API 37 was tried first. On 2026-11-27 sdkmanager listed `platforms;android-37`
-as available and then refused to install it, which means it is not in the
-stable channel yet. Once it is, raising `compileSdk` and `targetSdk` in
-`gradle/libs.versions.toml` is the only change needed — AGP 9.5 already
-supports API 37.
+as available and then refused to install it, so it is not in the stable
+channel yet. AGP 8.13 tops out at API 36.1 in any case, so 36 is both the
+requirement and the ceiling here.
 
 Play also runs its own signing scheme. Follow the Play Console's instructions
 when you first upload; your key above becomes the upload key.
@@ -432,43 +431,25 @@ for new apps anyway. If you hit this again, the script now prints the full
 `--list` line for the platform and the platforms actually installed on the
 machine, which is enough to tell a preview package from a missing one.
 
-### "NoClassDefFoundError: com/android/build/gradle/api/BaseVariant"
+### Why this project is on AGP 8, not AGP 9
 
-Hit on CI runs 4 and 5, 2026-11-27, and the reason this project does **not**
-use AGP 9's built-in Kotlin.
+Six CI runs went into Android Gradle Plugin 9.5.1 and it never compiled a
+line of app code. Recorded here so nobody tries it again unaware.
+
+**Built-in Kotlin cannot work.** AGP 9 compiles Kotlin itself and asks the
+Kotlin plugin for a `KotlinAndroidTarget`. Gradle then decorates that class,
+walks its methods, and dies:
 
 ```
 Failed to apply plugin 'com.android.internal.application'
  -> Could not create an instance of KotlinAndroidTarget
-    at BuiltInKotlinServices.initBuiltInKotlinSupport
  -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
 ```
 
-AGP 9's built-in Kotlin asks the Kotlin plugin for a `KotlinAndroidTarget`.
-Gradle then decorates that class, walking all its methods, and one of them
-mentions `BaseVariant` — part of AGP's legacy variant API, which AGP 9
-removed.
-
-Raising the Kotlin version does not help. Unzipping the published plugin jars
-shows `KotlinAndroidTarget` still referencing `BaseVariant` eight times in
-both Kotlin 2.2.21 and 2.4.20, so no released Kotlin fixes it. Run 5 proved
-it: 2.4.21 failed identically to 2.2.21.
-
-So the project takes Google's documented way out
-(`developer.android.com/build/migrate-to-built-in-kotlin`) and uses the
-classic plugin, with these two flags in `gradle.properties`:
-
-```properties
-android.builtInKotlin=false
-android.newDsl=false
-```
-
-Both are needed. The classic plugin is incompatible with the new DSL, and
-turning the old DSL back on is what restores the legacy variant API the
-plugin reaches for.
-
-**This flag stops working in AGP 10.** Revisit when a Kotlin release ships a
-`KotlinAndroidTarget` free of `BaseVariant` — check with:
+`BaseVariant` is part of AGP's legacy variant API, which AGP 9 removed.
+Raising Kotlin does not help: unzipping the published plugin jars shows
+`KotlinAndroidTarget` still referencing it eight times in Kotlin 2.2.21 and
+2.4.20 alike.
 
 ```bash
 unzip -p kotlin-gradle-plugin-VERSION.jar \
@@ -476,39 +457,36 @@ unzip -p kotlin-gradle-plugin-VERSION.jar \
   grep -c com/android/build/gradle/api/BaseVariant
 ```
 
-Zero means built-in Kotlin can be turned back on: drop both flags and remove
-`org.jetbrains.kotlin.android` from `app/build.gradle.kts`.
+**And the documented opt-out fails differently.** Setting
+`android.builtInKotlin=false` with `android.newDsl=false` and re-adding the
+classic plugin clears that crash and hits another: AGP 9 puts the Kotlin
+plugin on the classpath itself, so asking for `kotlin-android` *with* a
+version is refused — *"already on the classpath with an unknown version, so
+compatibility cannot be checked"*.
 
-### "The 'org.jetbrains.kotlin.android' plugin is no longer required"
+On AGP 8 none of this exists. The classic `kotlin-android` plugin, applied per
+module with its own version, is simply the supported path — which is why the
+overwhelming majority of Android projects look like this one. Nothing is given
+up: API 36 is what Google Play requires, and the JDK is 17 either way.
 
-The opposite problem: built-in Kotlin is on while the classic plugin is also
-applied. Check that both flags above are still in `gradle.properties`.
-
-### "Cannot add extension with name 'kotlin'"
-
-The same problem as above, with a different message. Same fix.
+If you want to try AGP 9 again later, that `grep -c` is the gate. Zero means
+built-in Kotlin is finally usable.
 
 ### A Kotlin or KSP version error
 
 This project pins Kotlin **2.4.21** with KSP **2.3.14**.
 
 KSP used to name the Kotlin version it was built for (`2.2.21-2.0.5`), but
-from 2.3.0 it decoupled and dropped the prefix, so you can no longer read the
-pairing off the version string. The two above were checked together directly.
+from 2.3.0 it decoupled and dropped the prefix, so the version string no
+longer tells you the pairing. The POM does: KSP 2.3.14's
+`symbol-processing-api` depends on `kotlin-stdlib` **2.4.0**, which is how
+this pair was chosen rather than guessed. To check any other pair:
 
-Do **not** drop Kotlin to 2.2.x. AGP 9.5's built-in Kotlin crashes with it:
-
+```bash
+curl -s "https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-api/VERSION/symbol-processing-api-VERSION.pom" |
+  grep -A2 kotlin-stdlib
 ```
-Failed to apply plugin 'com.android.internal.application'
- -> Could not create an instance of KotlinAndroidTarget
- -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
-```
 
-KGP 2.2.x still references `BaseVariant`, which AGP 9 removed. Google's docs
-name KGP 2.2.10 as the minimum for AGP 9.0–9.5, but AGP 9.6 defaults to KGP
-2.4.20, and that is the version line that actually works. Opting out of
-built-in Kotlin does not help, because the classic `kotlin-android` plugin
-comes from the same KGP that is missing the class.
 
 ### "Received status code 429 from server" during a download
 

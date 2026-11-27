@@ -1,9 +1,9 @@
 plugins {
     alias(libs.plugins.android.application)
-    // The classic Kotlin Android plugin, with AGP 9's built-in Kotlin turned
-    // off in gradle.properties. Built-in Kotlin would be the modern choice,
-    // but it cannot work with any released Kotlin version: see the long
-    // comment in gradle.properties for the stack trace and the evidence.
+    // On AGP 8 this is simply how Kotlin is compiled: the plugin is applied
+    // per module with its own version. AGP 9 replaces it with "built-in
+    // Kotlin", which is why this project is on AGP 8 -- see the note in
+    // gradle/libs.versions.toml.
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.ksp)
@@ -107,10 +107,8 @@ android {
     }
 }
 
-// Under built-in Kotlin the Kotlin jvmTarget defaults to
-// android.compileOptions.targetCompatibility. With the classic plugin it does
-// not, so it is stated here -- and a mismatch between the Java and Kotlin
-// targets is a confusing class-file-version error later.
+// The Kotlin and Java targets have to agree, or the mismatch surfaces much
+// later as a confusing class-file-version error.
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

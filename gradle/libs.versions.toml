@@ -2,65 +2,62 @@
 #
 # Provenance of every version below. All checks made 2026-11-27.
 #
-# VERIFIED BY BUILDING, in this repository, on Gradle 9.9.2:
+# VERIFIED BY BUILDING, in this repository:
 #   kotlin 2.4.21        :core compiles and all its tests pass
-#   ksp 2.3.14           applies alongside Kotlin 2.4.21 and registers its
-#                        kspKotlin task, checked in a throwaway project
 #   junit                the :core test suite runs
+#   gradle 8.14.8        the wrapper's distribution and jar checksums match
+#                        the values Gradle publishes
 #
-# Why not Kotlin 2.2.21, which this started on: AGP 9.5's built-in Kotlin
-# crashes with it. CI run 4 on 2026-11-27 failed at plugin-apply time with
+# VERIFIED FROM DEPENDENCY METADATA on Maven Central:
+#   ksp 2.3.14           its symbol-processing-api POM depends on
+#                        kotlin-stdlib 2.4.0, so this KSP line is built for
+#                        Kotlin 2.4.x. KSP dropped the Kotlin version from its
+#                        own version number at 2.3.0, so the version string no
+#                        longer tells you the pairing -- only the POM does.
 #
-#   Failed to apply plugin 'com.android.internal.application'
-#   -> Could not create an instance of KotlinAndroidTarget
-#      at BuiltInKotlinServices.initBuiltInKotlinSupport
-#   -> NoClassDefFoundError: com/android/build/gradle/api/BaseVariant
+# VERIFIED FROM OFFICIAL DOCUMENTATION, not resolved here, because
+# dl.google.com is blocked in the environment this was authored in:
+#   agp 8.13.2           developer.android.com/build/releases/
+#                        agp-8-13-0-release-notes: "The maximum API level that
+#                        Android Gradle Plugin 8.13 supports is API level
+#                        36.1", minimum and default Gradle 8.13, SDK Build
+#                        Tools 35.0.0, JDK 17. 8.13.2 is the newest patch and
+#                        is the one that ships R8 8.13.19.
+#   compileSdk/targetSdk developer.android.com/google/play/requirements/
+#     36                 target-sdk: since 31 August 2026 new apps must target
+#                        API 36 or higher. AGP 8.13 tops out at 36.1, so 36 is
+#                        both the requirement and the ceiling here.
+#   room, composeBom     the version numbers on their own release pages.
 #
-# KGP 2.2.x still references BaseVariant, a legacy AGP API that AGP 9
-# removed. Google's docs list KGP 2.2.10 as AGP 9.0-9.5's minimum, but AGP
-# 9.6 defaults to KGP 2.4.20, which is the real signal: built-in Kotlin wants
-# a 2.4.x plugin. Opting out of built-in Kotlin instead would not help, since
-# the classic kotlin-android plugin comes from the same KGP that is missing
-# the class.
+# WHY AGP 8.13 AND NOT 9.5, WHICH THIS STARTED ON. Six CI runs went into AGP
+# 9.5.1 and it never compiled a line of app code:
 #
-# KSP 2.3.x dropped the Kotlin version from its own version number when it
-# decoupled, so there is no exactly matched pair to pin any more; 2.3.14 is
-# the newest and was checked against Kotlin 2.4.21 directly.
+#   * AGP 9's built-in Kotlin asks the Kotlin plugin for a
+#     KotlinAndroidTarget, and Gradle's class decoration dies on
+#     NoClassDefFoundError: com/android/build/gradle/api/BaseVariant -- a
+#     legacy AGP API that AGP 9 removed. Unzipping the plugin jars shows
+#     KotlinAndroidTarget still references it eight times in Kotlin 2.2.21 and
+#     2.4.20 alike, so no released Kotlin fixes it.
+#   * Taking Google's documented opt-out (android.builtInKotlin=false plus
+#     android.newDsl=false) then failed differently: AGP 9 puts the Kotlin
+#     plugin on the classpath itself, so asking for kotlin-android WITH a
+#     version is refused with "already on the classpath with an unknown
+#     version".
 #
-# VERIFIED FROM OFFICIAL DOCUMENTATION but NOT resolved or built here,
-# because dl.google.com is blocked in the environment this was authored in:
-#   agp 9.5.1            developer.android.com/build/releases/gradle-plugin:
-#                        "maximum API level that AGP 9.5 supports is API level 37",
-#                        minimum Gradle 9.6.0, SDK Build Tools 36.0.0, JDK 17.
-#                        AGP 9.0-9.5 require Kotlin Gradle plugin >= 2.2.10,
-#                        and align KGP to the Kotlin plugin declared here.
-#   compileSdk/targetSdk developer.android.com/google/play/requirements/target-sdk:
-#     36                 since 31 August 2026 new apps must target API 36 or
-#                        higher, so this meets the requirement exactly.
-#
-#                        API 37 was tried first and does not work: CI run 3 on
-#                        2026-11-27 showed sdkmanager LISTING platforms;android-37
-#                        as available and then refusing to install it
-#                        ("Failed to find package 'platforms;android-37'"),
-#                        which means it is not in the stable channel yet.
-#                        android-36 installs. AGP 9.5 supports up to API 37, so
-#                        raising these two numbers is the only change needed
-#                        once the platform is actually published.
-#   room, composeBom     the version numbers printed on their own release pages
-#                        at developer.android.com.
-#
-# The androidx, AGP and Room artifacts are resolved for the first time by the
-# GitHub Actions workflow. See docs/SETUP.md, "What has and has not been built".
+# On AGP 8 the classic kotlin-android plugin is simply the supported path. No
+# opt-out flags, no built-in Kotlin, and the configuration below is the one
+# the overwhelming majority of Android projects use. Nothing is given up:
+# API 36 is what Play requires, and JDK 17 is the same either way.
 
 [versions]
 kotlin = "2.4.21"
-agp = "9.5.1"
+agp = "8.13.2"
 junit = "6.1.3"
 
 compileSdk = "36"
 targetSdk = "36"
 minSdk = "26"
-buildTools = "36.0.0"
+buildTools = "35.0.0"
 
 androidxCore = "1.17.0"
 androidxActivity = "1.11.0"

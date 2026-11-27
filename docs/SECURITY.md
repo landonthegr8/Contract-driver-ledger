@@ -119,7 +119,8 @@ from the APK.
 Every version is pinned in `gradle/libs.versions.toml`, with a comment
 recording how each was checked. The Gradle wrapper pins the distribution's
 SHA-256, and the committed wrapper jar matches the checksum Gradle publishes
-for 9.9.2 (`621008af…cdaf8`) — verified, not assumed.
+for 8.14.8 (`ad16bca4…37e0`) — verified, not assumed, as is the
+distribution's own SHA-256.
 
 ## Limits of these claims
 
