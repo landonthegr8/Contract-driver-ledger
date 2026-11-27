@@ -29,7 +29,7 @@ data class DeliveryService(
 
         /**
          * Platforms offered on first run, purely as a starting list the driver
-         * can edit or delete. Being listed here does not mean DriverLedger
+         * can edit or delete. Being listed here does not mean Contract Driver Ledger
          * talks to the platform: it does not. See `docs/ARCHITECTURE.md`.
          */
         val BUILT_IN_NAMES: List<String> = listOf(

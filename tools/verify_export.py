@@ -1,6 +1,6 @@
-"""Independent check of the workbook DriverLedger writes.
+"""Independent check of the workbook Contract Driver Ledger writes.
 
-DriverLedger writes .xlsx files with its own code and no spreadsheet library,
+Contract Driver Ledger writes .xlsx files with its own code and no spreadsheet library,
 so this script reads one back with a completely unrelated implementation
 (openpyxl) and checks that the structure, the number formats, the dates and
 the totals are all what the app said they were. If the two ever disagree, the
@@ -8,7 +8,7 @@ app is wrong.
 
     pip install openpyxl
     ./gradlew :core:exportDemo
-    python3 tools/verify_export.py samples/driverledger-sample-export.xlsx
+    python3 tools/verify_export.py samples/contract-driver-ledger-sample-export.xlsx
 
 Exits non-zero if any check fails, so it can be used in CI.
 """

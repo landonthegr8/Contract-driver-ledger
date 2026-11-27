@@ -1,4 +1,4 @@
-# DriverLedger release build rules.
+# Contract Driver Ledger release build rules.
 #
 # The app has no reflection of its own and no network layer, so very little
 # needs keeping. These rules exist for the two libraries that do use

@@ -11,5 +11,5 @@
       is mechanical. It is recorded in docs/ARCHITECTURE.md so it is a
       decision rather than an oversight.
     -->
-    <string name="app_name">DriverLedger</string>
+    <string name="app_name">Contract Driver Ledger</string>
 </resources>

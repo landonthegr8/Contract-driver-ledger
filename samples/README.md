@@ -7,7 +7,7 @@ no customer names, no card details and no location data of any kind.
 | File | What it is |
 | --- | --- |
 | `sample-trips.csv` | A small CSV in the shape the importer reads, for trying the import screen. Its columns are already named the way the importer expects, so the mapping screen fills itself in. |
-| `driverledger-sample-export.xlsx` | A full export produced from the built-in sample records. Regenerate it with `./gradlew :core:exportDemo`. |
+| `contract-driver-ledger-sample-export.xlsx` | A full export produced from the built-in sample records. Regenerate it with `./gradlew :core:exportDemo`. |
 
 The records behind the export live in
 `core/src/main/kotlin/com/driverledger/core/demo/DemoData.kt`. They are used by

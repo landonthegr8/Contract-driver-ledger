@@ -134,7 +134,7 @@ object XlsxWriter {
         HEADER +
             """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" """ +
             """xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">""" +
-            """<Application>DriverLedger</Application></Properties>"""
+            """<Application>Contract Driver Ledger</Application></Properties>"""
 
     private fun coreProperties(): String =
         HEADER +
@@ -143,8 +143,8 @@ object XlsxWriter {
             """xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
             """xmlns:dcterms="http://purl.org/dc/terms/" """ +
             """xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">""" +
-            """<dc:title>DriverLedger export</dc:title>""" +
-            """<dc:creator>DriverLedger</dc:creator>""" +
+            """<dc:title>Contract Driver Ledger export</dc:title>""" +
+            """<dc:creator>Contract Driver Ledger</dc:creator>""" +
             """</cp:coreProperties>"""
 
     private fun workbookPart(workbook: Workbook): String = buildString {

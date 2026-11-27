@@ -99,9 +99,9 @@ jobs:
           [ "$version" = "$GITHUB_REF_NAME" ] && version="manual-${GITHUB_SHA::7}"
           mkdir -p release
           cp "$(find app/build/outputs/apk/release -name '*.apk' | head -1)" \
-            "release/driverledger-$version.apk"
+            "release/contract-driver-ledger-$version.apk"
           cp "$(find app/build/outputs/bundle/release -name '*.aab' | head -1)" \
-            "release/driverledger-$version.aab"
+            "release/contract-driver-ledger-$version.aab"
           (cd release && sha256sum *.apk *.aab > checksums.txt)
           cat release/checksums.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -113,7 +113,7 @@ jobs:
       - name: Upload the files to this run
         uses: actions/upload-artifact@v4
         with:
-          name: driverledger-release-${{ steps.files.outputs.version }}
+          name: contract-driver-ledger-release-${{ steps.files.outputs.version }}
           path: release/*
           if-no-files-found: error
 
@@ -137,5 +137,5 @@ jobs:
 
                 sha256sum -c checksums.txt
 
-            Everything in DriverLedger stays on the phone. The app declares no
+            Everything in Contract Driver Ledger stays on the phone. The app declares no
             permissions at all, so it has no way to send your records anywhere.

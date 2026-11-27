@@ -1,4 +1,4 @@
-// DriverLedger — Gradle settings.
+// Contract Driver Ledger — Gradle settings.
 //
 // The :core module is plain Kotlin/JVM and holds every money, mileage and
 // profit calculation. It builds and tests with nothing but Maven Central, so
@@ -39,7 +39,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "driverledger"
+rootProject.name = "contract-driver-ledger"
 
 include(":core")
 
@@ -71,7 +71,7 @@ if (includeAndroid) {
     include(":app")
 } else {
     logger.lifecycle(
-        "DriverLedger: no Android SDK found, so the :app module is skipped. " +
+        "Contract Driver Ledger: no Android SDK found, so the :app module is skipped. " +
             "The :core calculations still build and test. " +
             "Set sdk.dir in local.properties or ANDROID_HOME, or pass -Pandroid=true, to include it."
     )

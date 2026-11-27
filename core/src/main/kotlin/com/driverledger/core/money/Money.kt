@@ -12,7 +12,7 @@ import java.math.RoundingMode
  *
  * Rounding happens only where it is unavoidable — when a rate is multiplied by
  * a quantity, or when a total is divided — and every such place takes an
- * explicit [RoundingMode]. The default everywhere in DriverLedger is
+ * explicit [RoundingMode]. The default everywhere in Contract Driver Ledger is
  * [RoundingMode.HALF_UP], which is what a person doing the sum on paper would
  * do. See `docs/CALCULATIONS.md`.
  *

@@ -40,7 +40,7 @@ enum class TripField(val label: String, val required: Boolean = false) {
 /**
  * How the columns of a particular file line up with [TripField]s.
  *
- * DriverLedger does not guess. It shows the driver the column headings it
+ * Contract Driver Ledger does not guess. It shows the driver the column headings it
  * found and asks them to point each one at a field, then remembers the mapping
  * for next time. No platform's file layout is assumed anywhere in this code,
  * because no platform guarantees one and a layout that changes silently would

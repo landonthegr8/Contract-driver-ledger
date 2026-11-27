@@ -13,7 +13,7 @@ package com.driverledger.ui
  */
 object Strings {
 
-    const val APP_NAME = "DriverLedger"
+    const val APP_NAME = "Contract Driver Ledger"
 
     // --- navigation ---
     const val TAB_DASHBOARD = "Today"
@@ -168,7 +168,7 @@ object Strings {
     const val NO_INTEGRATIONS_BODY =
         "No delivery platform offers drivers a documented way for an app to read their " +
             "trips. Anything claiming otherwise is either reading your screen, holding " +
-            "your password, or guessing. DriverLedger does none of those: it has no " +
+            "your password, or guessing. Contract Driver Ledger does none of those: it has no " +
             "internet permission at all. Entering an offer takes a few seconds, and " +
             "importing a file you downloaded yourself does the rest."
     const val DELETE_ALL = "Delete every record"

@@ -35,7 +35,7 @@ object ExportWriter {
 
     /** The name the picker opens with. */
     fun suggestedFileName(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String =
-        "driverledger-" + now.atZone(zone).format(FILE_STAMP) + ".xlsx"
+        "contract-driver-ledger-" + now.atZone(zone).format(FILE_STAMP) + ".xlsx"
 
     fun write(context: Context, uri: Uri, ledger: Ledger): Result {
         val workbook = LedgerWorkbook.build(ledger)

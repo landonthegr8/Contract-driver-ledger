@@ -1,7 +1,7 @@
 package com.driverledger.core.validation
 
 /**
- * Guards the one free-text field in DriverLedger that a driver might be
+ * Guards the one free-text field in Contract Driver Ledger that a driver might be
  * tempted to put a card number in.
  *
  * The app records *how* fuel was paid for, because a driver reconciling a
@@ -73,7 +73,7 @@ object PaymentLabel {
     }
 
     const val CARD_MESSAGE: String =
-        "That looks like a full card number. DriverLedger does not store card " +
+        "That looks like a full card number. Contract Driver Ledger does not store card " +
             "numbers. Use a name you will recognise instead, such as " +
             "\"Visa ...4821\" or \"Fuel card\"."
 

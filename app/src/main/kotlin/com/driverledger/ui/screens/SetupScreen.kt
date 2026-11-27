@@ -70,7 +70,7 @@ fun SetupScreen(
 
             SectionCard(title = "About") {
                 Text(
-                    text = "DriverLedger " + com.driverledger.BuildConfig.VERSION_NAME +
+                    text = "Contract Driver Ledger " + com.driverledger.BuildConfig.VERSION_NAME +
                         "\n\nEverything you enter stays on this phone. The app has no " +
                         "internet permission, so it cannot send your records anywhere, " +
                         "and no account to sign in to. Exporting a spreadsheet is the only " +

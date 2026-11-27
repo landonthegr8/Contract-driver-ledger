@@ -1,4 +1,4 @@
-# Using DriverLedger
+# Using Contract Driver Ledger
 
 ## The short version
 
@@ -19,7 +19,7 @@ have driven 5.8 miles, waited eleven minutes, burned sixty cents of fuel and
 put wear on a car that costs you something every mile. The $7.25 was never the
 number that mattered.
 
-DriverLedger records the offer, records what actually happened, and does that
+Contract Driver Ledger records the offer, records what actually happened, and does that
 arithmetic. The figure it leads with is **what you kept**.
 
 It also records the offers you turn down, which is how you find out whether a
@@ -247,7 +247,7 @@ accessibility service, holding your platform password, or inferring from
 notifications. All three are fragile, break whenever the platform changes its
 app, and put your account at risk.
 
-DriverLedger does none of it. It has no internet permission at all, so it
+Contract Driver Ledger does none of it. It has no internet permission at all, so it
 cannot contact a platform even by accident. Typing an offer takes a few
 seconds, and importing a file you downloaded yourself does the rest.
 

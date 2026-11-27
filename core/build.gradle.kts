@@ -39,9 +39,9 @@ tasks.test {
  */
 tasks.register<JavaExec>("exportDemo") {
     group = "documentation"
-    description = "Writes samples/driverledger-sample-export.xlsx from the sample records."
+    description = "Writes samples/contract-driver-ledger-sample-export.xlsx from the sample records."
     mainClass.set("com.driverledger.core.tools.DemoExport")
     classpath = sourceSets["main"].runtimeClasspath
     workingDir = rootDir
-    args = listOf("samples/driverledger-sample-export.xlsx")
+    args = listOf("samples/contract-driver-ledger-sample-export.xlsx")
 }

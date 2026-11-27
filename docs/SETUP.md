@@ -49,12 +49,12 @@ You do not need a PC to build or install this app. GitHub's servers compile it
 for you, and your phone installs the result from a web page. Everything below
 is done in a phone browser.
 
-### Once, to set it up
+### Already set up
 
-1. On github.com, make a new **empty** repository — no README, no `.gitignore`.
-   Call it `driverledger`. Private is fine.
-2. Get this code into it. If you cannot push from the phone, the easiest route
-   is to ask Claude Code to push it for you; it only needs the repository name.
+The code lives at
+[github.com/landonthegr8/Contract-driver-ledger](https://github.com/landonthegr8/Contract-driver-ledger).
+Nothing further to do: the workflows below are already in the repository and
+run on GitHub's machines.
 
 ### Every time you want the app
 
@@ -374,7 +374,7 @@ file. Two exports that differ mean your records changed.
 ./gradlew :core:test                      # the money arithmetic. 201 tests.
 ./gradlew :core:exportDemo                # regenerate the sample spreadsheet
 python3 -m pip install openpyxl
-python3 tools/verify_export.py samples/driverledger-sample-export.xlsx
+python3 tools/verify_export.py samples/contract-driver-ledger-sample-export.xlsx
 ./gradlew :app:testDebugUnitTest          # app unit tests (needs the SDK)
 ./gradlew :app:lintDebug                  # static analysis (needs the SDK)
 ./gradlew :app:connectedDebugAndroidTest  # needs a plugged-in phone or emulator
@@ -499,7 +499,7 @@ means a calculation changed. If that was intended:
 
 ```bash
 ./gradlew :core:exportDemo
-git add samples/driverledger-sample-export.xlsx
+git add samples/contract-driver-ledger-sample-export.xlsx
 ```
 
 If it was not intended, you have found a real regression.

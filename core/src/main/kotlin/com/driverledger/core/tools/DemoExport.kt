@@ -24,7 +24,7 @@ object DemoExport {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val target = File(args.firstOrNull() ?: "samples/driverledger-sample-export.xlsx")
+        val target = File(args.firstOrNull() ?: "samples/contract-driver-ledger-sample-export.xlsx")
         target.parentFile?.mkdirs()
 
         val snapshot = DemoData.snapshot()

@@ -479,7 +479,7 @@ object LedgerWorkbook {
                 overall.totalOverhead.toPlainString() + ", net " +
                 overall.netProfit.toPlainString() + ", over " +
                 overall.actualMiles.toPlainString() + " recorded miles.",
-            "Integrations" to "None. DriverLedger has no network access and never contacts a " +
+            "Integrations" to "None. Contract Driver Ledger has no network access and never contacts a " +
                 "delivery platform. Every figure here comes from what was entered on the phone " +
                 "or imported from a file you chose.",
         )

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      DriverLedger declares NO permissions at all.
+      Contract Driver Ledger declares NO permissions at all.
 
       It has no INTERNET permission, so it cannot contact a delivery platform,
       an analytics service or anything else even by accident. It has no

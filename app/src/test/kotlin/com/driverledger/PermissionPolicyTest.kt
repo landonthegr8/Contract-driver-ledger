@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Asserts that the app asks for nothing.
  *
- * This is the test that keeps the central privacy promise true. DriverLedger
+ * This is the test that keeps the central privacy promise true. Contract Driver Ledger
  * holds a driver's income, their hours and their mileage, and the reason it can
  * promise that none of it leaves the phone is that it has no way to send it:
  * no INTERNET permission, no location, no storage.
@@ -32,7 +32,7 @@ class PermissionPolicyTest {
         )
         val declared = info.requestedPermissions?.toList().orEmpty()
         assertEquals(
-            "DriverLedger must declare no permissions. Found: $declared",
+            "Contract Driver Ledger must declare no permissions. Found: $declared",
             emptyList<String>(),
             declared,
         )

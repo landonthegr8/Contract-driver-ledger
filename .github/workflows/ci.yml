@@ -49,16 +49,16 @@ jobs:
       - name: Verify the exported workbook with openpyxl
         run: |
           python3 -m pip install --quiet --disable-pip-version-check openpyxl
-          python3 tools/verify_export.py samples/driverledger-sample-export.xlsx
+          python3 tools/verify_export.py samples/contract-driver-ledger-sample-export.xlsx
 
       # The export is byte-reproducible on purpose, so this catches a change in
       # the numbers that nobody meant to make.
       - name: Check the committed sample export still matches the code
         run: |
-          if ! git diff --quiet -- samples/driverledger-sample-export.xlsx; then
+          if ! git diff --quiet -- samples/contract-driver-ledger-sample-export.xlsx; then
             echo "::error::The committed sample export no longer matches what the code produces."
             echo "If the change was intended, run './gradlew :core:exportDemo' and commit the result."
-            git diff --stat -- samples/driverledger-sample-export.xlsx
+            git diff --stat -- samples/contract-driver-ledger-sample-export.xlsx
             exit 1
           fi
           echo "Sample export is unchanged."
@@ -117,7 +117,7 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
           echo "--- permissions declared in the built APK ---"
           if "$aapt" dump badging "$apk" 2>/dev/null | grep -i "uses-permission"; then
-            echo "::error::The built app declares permissions. DriverLedger must declare none."
+            echo "::error::The built app declares permissions. Contract Driver Ledger must declare none."
             exit 1
           else
             echo "None, as intended."
@@ -126,7 +126,7 @@ jobs:
       - name: Upload the debug app
         uses: actions/upload-artifact@v4
         with:
-          name: driverledger-debug-apk
+          name: contract-driver-ledger-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 

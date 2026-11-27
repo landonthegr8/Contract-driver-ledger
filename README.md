@@ -1,4 +1,4 @@
-# DriverLedger
+# Contract Driver Ledger
 
 An Android app for independent delivery drivers. It records the offers you are
 sent, works out what each trip really cost you to do, and tells you what you
@@ -130,7 +130,7 @@ first command in this README.
 | Check | Command |
 | --- | --- |
 | The money arithmetic | `./gradlew :core:test` |
-| The export, read back by another library | `./gradlew :core:exportDemo && python3 tools/verify_export.py samples/driverledger-sample-export.xlsx` |
+| The export, read back by another library | `./gradlew :core:exportDemo && python3 tools/verify_export.py samples/contract-driver-ledger-sample-export.xlsx` |
 | App unit tests | `./gradlew :app:testDebugUnitTest` |
 | Static analysis | `./gradlew :app:lintDebug` |
 | Tests on a connected phone | `./gradlew :app:connectedDebugAndroidTest` |

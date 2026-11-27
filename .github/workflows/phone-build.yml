@@ -54,12 +54,12 @@ jobs:
           built=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
           stamp=$(date -u +%Y%m%d-%H%M)
           mkdir -p phone
-          cp "$built" "phone/driverledger-debug-$stamp.apk"
+          cp "$built" "phone/contract-driver-ledger-debug-$stamp.apk"
           echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
 
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
           echo "--- permissions in the built app ---"
-          if "$aapt" dump badging "phone/driverledger-debug-$stamp.apk" 2>/dev/null \
+          if "$aapt" dump badging "phone/contract-driver-ledger-debug-$stamp.apk" 2>/dev/null \
                | grep -i "uses-permission"; then
             echo "::error::The built app declares permissions. It must declare none."
             exit 1
