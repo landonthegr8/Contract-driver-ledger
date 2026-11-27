@@ -175,8 +175,10 @@ for good.
 `fallbackToDestructiveMigration` is deliberately not used. If a migration is
 ever missing, the app fails loudly on a developer's machine rather than erasing
 a driver's year of records on a phone. The rules for changing the schema are at
-the top of `DriverLedgerDatabase.kt`, and the generated schema JSON is
-committed so a database change shows up in a diff.
+the top of `DriverLedgerDatabase.kt`. The build writes the generated schema
+JSON to `app/schemas`, which should be committed from the first Android build
+onwards so that a database change shows up in a diff. That folder is empty
+today because the Android build has not yet been run.
 
 ## Accessibility
 

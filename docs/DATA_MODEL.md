@@ -167,5 +167,7 @@ Not anywhere in this database, and no column exists for any of it:
 4. Add a migration test in `app/src/androidTest`, which runs the real migration
    against a real database file.
 
-The generated schema JSON is committed under `app/schemas`, so a database
-change shows up in a pull request diff.
+The build writes the generated schema JSON to `app/schemas`. Commit it from
+the first Android build onwards, so that a database change shows up in a pull
+request diff. The folder does not exist yet, because the Android build has not
+yet been run and it is the build that creates it.

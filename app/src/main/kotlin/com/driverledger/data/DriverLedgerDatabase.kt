@@ -22,8 +22,9 @@ import androidx.room.RoomDatabase
  *  4. is covered by a migration test in `app/src/androidTest`, which runs the
  *     real migration against a real database file.
  *
- * The generated schema JSON is committed under `app/schemas`, so a change to
- * the database shows up in a pull request diff.
+ * The build writes the generated schema JSON to `app/schemas` (see the `ksp`
+ * block in `app/build.gradle.kts`). Commit it from the first Android build
+ * onwards, so that a change to the database shows up in a pull request diff.
  */
 @Database(
     entities = [
