@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      Contract Driver Ledger declares NO permissions at all.
+      Contract Driver Ledger requests NO permission from this file, and no
+      permission that grants it any capability.
 
       It has no INTERNET permission, so it cannot contact a delivery platform,
       an analytics service or anything else even by accident. It has no
@@ -11,8 +12,18 @@
       through the system file picker, which grants access to the one file the
       driver chose and nothing else.
 
-      PermissionPolicyTest asserts this emptiness, so adding a permission
-      without meaning to will fail the build rather than ship quietly.
+      One entry does reach the MERGED manifest, from androidx.core:
+      <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, which that
+      library defines itself at protectionLevel "signature" so a receiver
+      registered as not-exported can still be protected before API 33. It is
+      this app's own permission, never shown to the driver, satisfied only by
+      this app's signing key, and it grants access to nothing outside the app.
+      It is named explicitly in PermissionPolicyTest and in both workflows
+      rather than waved through, so a second arrival would still fail.
+
+      PermissionPolicyTest and the CI permission check assert this, so adding
+      a real permission without meaning to will fail the build rather than
+      ship quietly.
     -->
 
     <application

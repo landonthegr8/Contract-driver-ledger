@@ -6,7 +6,8 @@ promises stop.
 
 ## The permissions
 
-**The app declares no Android permissions at all.** Not one.
+**The app requests no permission that grants it any capability.** Its own
+manifest declares none at all.
 
 | Permission | Status | Consequence |
 | --- | --- | --- |
@@ -14,13 +15,44 @@ promises stop.
 | Location | **not declared** | No tracking. Mileage is typed or read from the odometer. |
 | Storage | **not declared** | Exporting goes through the system file picker, which grants access to the one file the driver chose. |
 
-Two checks keep this true rather than aspirational:
+### The one entry in the merged manifest
+
+Building the app showed exactly one `uses-permission` line in the finished APK,
+and this page would be wrong not to name it:
+
+```
+com.driverledger.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+```
+
+`androidx.core` declares that permission in its own manifest, at
+`protectionLevel="signature"`, so that a broadcast receiver registered as
+not-exported can still be protected on Android versions before API 33. Three
+things about it:
+
+- It is **not an Android platform permission.** The system does not define it
+  and grants nothing for it. It is this app's own name, in this app's own
+  namespace.
+- Only code **signed with the same key** can hold it, which means only this
+  app. It cannot be used by another app to reach this one's data.
+- The driver is **never asked about it** and it does not appear in the app's
+  permission list in Settings.
+
+So it does not weaken anything in the table above. Nothing leaves the phone,
+because there is still no way to send it.
+
+Three checks keep all of this true rather than aspirational:
 
 - `app/src/test/.../PermissionPolicyTest.kt` reads the **merged** manifest and
-  fails if any permission appears. Merged, because a library can quietly add
-  one.
-- The CI workflow runs `aapt2 dump badging` on the **built APK** and fails if it
-  declares any permission.
+  fails if anything but that one name appears. Merged, because a library can
+  quietly add one.
+- A second test in the same file fails if **any** `android.permission.*`
+  appears, which is the line that actually matters.
+- Both workflows run `aapt2 dump badging` on the **built APK** and fail on any
+  `uses-permission` other than that one exact name. A lookalike in another
+  package fails too.
+
+That name is listed explicitly in all three places rather than matched by a
+pattern, so a second library arriving with its own permission still fails.
 
 ## Where the data lives
 

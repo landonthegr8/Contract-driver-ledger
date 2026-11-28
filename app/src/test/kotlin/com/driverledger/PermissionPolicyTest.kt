@@ -18,24 +18,59 @@ import org.robolectric.RobolectricTestRunner
  *
  * A promise like that decays the moment someone adds a library that quietly
  * merges a permission into the manifest. So the merged manifest is checked
- * here, and adding anything at all fails the build with the list.
+ * here, and anything that grants a capability fails the build with the list.
+ *
+ * One entry is expected and is allowed by name. androidx.core declares
+ * `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` in its own
+ * manifest at protectionLevel "signature", so a broadcast receiver registered
+ * as not-exported can still be protected on API levels before 33. It is
+ * defined by this app for this app: not a platform permission, never shown to
+ * the driver, and satisfied only by this app's own signing key. It grants
+ * access to nothing outside the app. It was found by building the app in CI,
+ * not by reading a manifest, which is why it is named here explicitly rather
+ * than waved through by a pattern.
  */
 @RunWith(RobolectricTestRunner::class)
 class PermissionPolicyTest {
 
+    private val packageUnderTest: String
+        get() = ApplicationProvider
+            .getApplicationContext<android.content.Context>()
+            .packageName
+
     @Test
-    fun `the merged manifest declares no permissions whatsoever`() {
+    fun `the merged manifest declares no permission that grants a capability`() {
+        val declared = declaredPermissions()
+        val allowed = "$packageUnderTest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertEquals(
+            "Only androidx.core's own signature permission may appear, and it " +
+                "grants nothing outside the app. Found: $declared",
+            emptyList<String>(),
+            declared.filterNot { it == allowed },
+        )
+    }
+
+    @Test
+    fun `no permission defined by the Android platform is declared`() {
+        // The distinction that matters. A platform permission is a capability
+        // the system hands out -- the network, the location, another app's
+        // data. The app has none, and that is what makes "nothing leaves the
+        // phone" a fact about the build rather than an intention.
+        val declared = declaredPermissions()
+        assertEquals(
+            "No android.permission.* may be declared. Found: $declared",
+            emptyList<String>(),
+            declared.filter { it.startsWith("android.permission.") },
+        )
+    }
+
+    private fun declaredPermissions(): List<String> {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val info = context.packageManager.getPackageInfo(
             context.packageName,
             PackageManager.GET_PERMISSIONS,
         )
-        val declared = info.requestedPermissions?.toList().orEmpty()
-        assertEquals(
-            "Contract Driver Ledger must declare no permissions. Found: $declared",
-            emptyList<String>(),
-            declared,
-        )
+        return info.requestedPermissions?.toList().orEmpty()
     }
 
     @Test

@@ -4,9 +4,12 @@ An Android app for independent delivery drivers. It records the offers you are
 sent, works out what each trip really cost you to do, and tells you what you
 actually kept — then hands you the whole lot as a spreadsheet.
 
-Everything stays on your phone. The app declares **no Android permissions at
-all**, including no internet permission, so it has no way to send your records
-anywhere even if it wanted to.
+Everything stays on your phone. The app asks for **no permission that gives it
+any capability** — no internet permission, so it has no way to send your
+records anywhere even if it wanted to; no location; no storage. (One
+permission does appear in the finished app, named and explained in
+[docs/SECURITY.md](docs/SECURITY.md): it is one the app defines for itself,
+satisfied only by its own signing key, and it grants access to nothing.)
 
 ---
 

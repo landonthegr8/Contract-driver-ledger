@@ -167,13 +167,31 @@ jobs:
           # The one claim the app makes about itself that is worth verifying in
           # CI: that it asks for no permissions at all.
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
-          echo "--- permissions declared in the built APK ---"
-          if "$aapt" dump badging "$apk" 2>/dev/null | grep -i "uses-permission"; then
-            echo "::error::The built app declares permissions. Contract Driver Ledger must declare none."
+          echo "--- permissions in the built app ---"
+          "$aapt" dump badging "$apk" 2>/dev/null \
+            | grep -i "uses-permission" || echo "  (none)"
+
+          # One permission is expected, and it is not a capability.
+          # androidx.core declares <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          # in its own manifest at protectionLevel "signature", so that a
+          # broadcast receiver registered as not-exported can still be
+          # protected on API levels before 33. It is defined by this app for
+          # this app: not a platform permission, never shown to the driver,
+          # and satisfied only by this app's own signing key. It grants access
+          # to nothing outside the app.
+          #
+          # Anything else is a real capability -- INTERNET, location, storage
+          # -- and must not be here.
+          unexpected=$("$aapt" dump badging "$apk" 2>/dev/null \
+            | grep -i "uses-permission" \
+            | grep -v "name='com\.driverledger\(\.debug\)\?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'" \
+            || true)
+          if [ -n "$unexpected" ]; then
+            echo "$unexpected"
+            echo "::error::The built app declares a permission that grants a capability. It must declare none."
             exit 1
-          else
-            echo "None, as intended."
           fi
+          echo "No capability permissions, as intended."
 
       - name: Upload the debug app
         uses: actions/upload-artifact@v4
