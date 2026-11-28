@@ -74,6 +74,37 @@ data class Trip(
     val offeredMiles: Miles? = null,
 
     val acceptedAt: Instant? = null,
+
+    /**
+     * When the shopping started: the moment of walking into the store.
+     *
+     * Only for a shop-and-deliver order, where the job is not just carrying
+     * something but finding it first. On DoorDash and Spark these sit in the
+     * same queue as ordinary deliveries and pay one figure for both halves,
+     * which is how an offer that looks fine turns into forty minutes in an
+     * aisle.
+     *
+     * Left null for an ordinary delivery. Set, it makes [shoppingDuration]
+     * available and it starts [activeDuration], because time spent shopping
+     * is time spent working.
+     */
+    val shoppingStartedAt: Instant? = null,
+
+    /**
+     * How many items the order was.
+     *
+     * The number that makes a shop order comparable to any other: forty items
+     * for twenty dollars and four items for twenty dollars are not the same
+     * job, and nothing else in these records would tell them apart.
+     */
+    val itemCount: Int? = null,
+
+    /**
+     * When the delivery leg began: leaving the store with the goods.
+     *
+     * For a shop-and-deliver order this is the end of shopping, not the start
+     * of the job. [shoppingStartedAt] is the start of the job.
+     */
     val startedAt: Instant? = null,
     val completedAt: Instant? = null,
 
@@ -139,7 +170,29 @@ data class Trip(
                 "A trip cannot finish before it was accepted"
             }
         }
+        require(itemCount == null || itemCount >= 0) {
+            "An order cannot have fewer than no items"
+        }
+        if (shoppingStartedAt != null && acceptedAt != null) {
+            require(!shoppingStartedAt.isBefore(acceptedAt)) {
+                "Shopping cannot start before the offer was accepted"
+            }
+        }
+        if (shoppingStartedAt != null && startedAt != null) {
+            require(!startedAt.isBefore(shoppingStartedAt)) {
+                "The delivery cannot start before the shopping did"
+            }
+        }
+        if (shoppingStartedAt != null && completedAt != null) {
+            require(!completedAt.isBefore(shoppingStartedAt)) {
+                "A trip cannot finish before the shopping started"
+            }
+        }
     }
+
+    /** True when this was a shop-and-deliver order rather than a straight delivery. */
+    val isShopAndDeliver: Boolean
+        get() = shoppingStartedAt != null || itemCount != null
 
     val isDeleted: Boolean get() = deletedAt != null
 
@@ -221,13 +274,57 @@ data class Trip(
             return actual - offered
         }
 
-    /** How long the trip took, when both ends are known. */
+    /**
+     * How long the trip took, when both ends are known.
+     *
+     * Starts at the shopping if there was any. A shop-and-deliver order that
+     * measured only from leaving the store would hide the longest part of the
+     * job and overstate what the driver earned per hour, which is the exact
+     * mistake this app exists to stop.
+     */
     val activeDuration: Duration?
         get() {
-            val from = startedAt ?: acceptedAt ?: return null
+            val from = shoppingStartedAt ?: startedAt ?: acceptedAt ?: return null
             val to = completedAt ?: return null
             val elapsed = Duration.between(from, to)
             return if (elapsed.isNegative) null else elapsed
+        }
+
+    /**
+     * Time spent shopping, when both ends of it are known.
+     *
+     * Runs to the start of the delivery, or to the end of the trip if the
+     * driver never marked leaving the store.
+     */
+    val shoppingDuration: Duration?
+        get() {
+            val from = shoppingStartedAt ?: return null
+            val to = startedAt ?: completedAt ?: return null
+            val elapsed = Duration.between(from, to)
+            return if (elapsed.isNegative) null else elapsed
+        }
+
+    /**
+     * Seconds of shopping per item, when there is enough to divide.
+     *
+     * Kept as a plain Double because it is a diagnostic the driver reads, not
+     * money, and nothing is ever multiplied back out of it.
+     */
+    val secondsPerItem: Double?
+        get() {
+            val items = itemCount ?: return null
+            if (items <= 0) return null
+            val shopping = shoppingDuration ?: return null
+            return shopping.seconds.toDouble() / items
+        }
+
+    /** What the order paid for each item shopped, when both are known. */
+    val payPerItem: Money?
+        get() {
+            val items = itemCount ?: return null
+            if (items <= 0) return null
+            if (!status.countsInEarnings) return null
+            return grossEarnings.allocate(List(items) { 1L }).firstOrNull()
         }
 
     companion object {
