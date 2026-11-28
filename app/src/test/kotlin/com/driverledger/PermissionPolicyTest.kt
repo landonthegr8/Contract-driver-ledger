@@ -47,54 +47,53 @@ class PermissionPolicyTest {
             .getApplicationContext<android.content.Context>()
             .packageName
 
+    /**
+     * The complete list of permissions this app is allowed to declare.
+     *
+     * One list, not three. This file previously held two overlapping tests and
+     * I updated only one of them when GPS arrived, so the other went on
+     * asserting that nothing but androidx's permission existed and failed in
+     * CI. Two places to state the same rule is one too many.
+     *
+     * Each name, and why it is unavoidable:
+     *   DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+     *     androidx.core's own, at protectionLevel "signature". Not a platform
+     *     permission, never shown to the driver, satisfied only by this app's
+     *     signing key, and it grants access to nothing.
+     *   ACCESS_FINE_LOCATION      measures a drive the driver starts.
+     *   ACCESS_COARSE_LOCATION    Android 12+ refuses a fine-location request
+     *                             that does not also ask for coarse.
+     *   FOREGROUND_SERVICE        keeps measuring once Maps is in front.
+     *   FOREGROUND_SERVICE_LOCATION  required for that service type from
+     *                             Android 14.
+     *   POST_NOTIFICATIONS        the recording notice. The app refuses to
+     *                             record without it, so GPS is never read
+     *                             with nothing on screen saying so.
+     *
+     * Adding a name here should take an argument, which is the whole point of
+     * the test. Widening it to a pattern would defeat it.
+     */
     @Test
-    fun `the merged manifest declares no permission that grants a capability`() {
-        val declared = declaredPermissions()
-        val allowed = "$packageUnderTest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        assertEquals(
-            "Only androidx.core's own signature permission may appear, and it " +
-                "grants nothing outside the app. Found: $declared",
-            emptyList<String>(),
-            declared.filterNot { it == allowed },
-        )
-    }
-
-    @Test
-    fun `the only platform permissions are the ones GPS mileage needs`() {
-        // This test used to assert that NO android.permission.* appeared at
-        // all, and it failed -- correctly and on purpose -- when GPS mileage
-        // was added. It is a tripwire, not an obstacle: the point is that
-        // adding a permission has to be a decision someone writes down, which
-        // is what this list is.
-        //
-        // Each one, and why it is unavoidable:
-        //   ACCESS_FINE_LOCATION    measures the drive.
-        //   ACCESS_COARSE_LOCATION  Android 12+ refuses a fine-location
-        //                           request that does not also ask for coarse.
-        //   FOREGROUND_SERVICE      keeps measuring once Maps is in front.
-        //   FOREGROUND_SERVICE_LOCATION  required for that service's type
-        //                           from Android 14.
-        //   POST_NOTIFICATIONS      the recording notice. The app refuses to
-        //                           record without it, so GPS is never read
-        //                           with nothing on screen saying so.
+    fun `the merged manifest declares exactly the permissions this app argued for`() {
         val allowed = setOf(
+            "$packageUnderTest.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
             "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.ACCESS_COARSE_LOCATION",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_LOCATION",
             "android.permission.POST_NOTIFICATIONS",
         )
-        val declared = declaredPermissions().filter { it.startsWith("android.permission.") }
+        val declared = declaredPermissions()
         assertEquals(
-            "An unlisted platform permission appeared. Add it here only with a " +
-                "reason worth reading. Found: $declared",
+            "An unlisted permission appeared. Add it to this list only with a " +
+                "reason worth reading, or take it out of the manifest. Found: $declared",
             emptyList<String>(),
             declared.filterNot { it in allowed },
         )
     }
 
     @Test
-    fun `there is still no permission that could send a record anywhere`() {
+    fun `nothing that could transmit is even declared`() {
         // The promise that survives GPS, and the one that makes GPS safe to
         // offer at all: a trace of everywhere the driver went cannot leave the
         // phone, because the app has no way to transmit anything.
@@ -121,7 +120,7 @@ class PermissionPolicyTest {
     }
 
     @Test
-    fun `there is no internet permission, so records cannot be sent anywhere`() {
+    fun `and the system agrees the app has no internet permission`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val granted = context.checkPermission(
             android.Manifest.permission.INTERNET,
