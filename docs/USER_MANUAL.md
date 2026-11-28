@@ -238,10 +238,21 @@ setting used to work out every total. Deleting one re-does all of those totals,
 so the confirmation explains the whole consequence before you agree. See
 "Running costs" above.
 
-**A platform cannot be deleted or renamed in this version.** Nothing is lost if
-a name is wrong — every trip keeps its pay, mileage and times — but a name
-typed into an imported file stays in your list. If that matters to you, say so
-and it can be added.
+**Platforms: Setup → Platforms you work.** Add one this app has never heard of,
+correct a name that came in wrong, or turn one off.
+
+There is no delete, on purpose. **Turning a platform off** takes it out of the
+list when you record a trip and keeps every trip you already recorded for it.
+Deleting the row would leave those trips pointing at nothing, and the app and
+your export would show an internal id instead of a name. Turning off does
+everything deleting would, without costing you history.
+
+**Renaming is safe.** A trip remembers which platform it was by an internal id,
+never by the name, so every trip you have already recorded follows the new
+spelling and no total moves. Two platforms cannot share a name.
+
+Each platform shows what it has actually been worth to you: trips completed and
+net profit.
 
 ## When the app says it does not know
 

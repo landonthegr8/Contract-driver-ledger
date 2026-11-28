@@ -20,13 +20,15 @@ import com.driverledger.ui.Strings
 /**
  * Everything that is configuration rather than a record.
  *
- * Kept to two doors, each leading to one job: what the car costs to run, and
- * what to do with the data. The honest note about integrations lives here too,
- * where someone looking for a "connect my accounts" button will find it.
+ * Each door leads to one job: which platforms you work, what the car costs to
+ * run, and what to do with the data. The honest note about integrations lives
+ * here too, where someone looking for a "connect my accounts" button will
+ * find it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(
+    onOpenServices: () -> Unit,
     onOpenCosts: () -> Unit,
     onOpenData: () -> Unit,
 ) {
@@ -38,6 +40,17 @@ fun SetupScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            SectionCard(title = Strings.SERVICES_TITLE) {
+                Text(
+                    text = Strings.SERVICES_INTRO,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onOpenServices, modifier = Modifier.fillMaxWidth()) {
+                    Text(Strings.SERVICES_TITLE)
+                }
+            }
+
             SectionCard(title = Strings.COSTS_TITLE) {
                 Text(
                     text = Strings.COSTS_INTRO,

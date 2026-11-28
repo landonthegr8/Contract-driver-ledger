@@ -15,6 +15,7 @@ import com.driverledger.data.toEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -175,6 +176,85 @@ class RepositoryWriteTest {
         assertEquals(1, database.services().count())
         assertEquals("Wheelhouse Delivery", database.services().byName("wheelhouse delivery")?.name)
         assertEquals(first, database.trips().byId("t3")?.serviceId)
+    }
+
+    // ---- platforms ----------------------------------------------------------
+
+    @Test
+    fun `a platform can be added and is then offered for a new trip`() = runBlocking {
+        val added = repository.saveService(
+            DeliveryService(id = "svc-new", name = "Local Co-op Runs")
+        )
+        assertTrue("$added", added is WriteOutcome.Saved)
+        assertEquals("Local Co-op Runs", database.services().byId("svc-new")?.name)
+        assertTrue(
+            "a new platform must be offered when recording a trip",
+            repository.services().any { it.id == "svc-new" && it.active },
+        )
+    }
+
+    @Test
+    fun `renaming a platform keeps every trip already recorded for it`() = runBlocking {
+        // The case this exists for: an imported file spelled it wrong.
+        database.services().upsert(DeliveryService(id = "svc-a", name = "DoorDsah").toEntity())
+        repository.saveTrip(trip("t9", serviceId = "svc-a"))
+
+        val renamed = repository.saveService(
+            DeliveryService(id = "svc-a", name = "DoorDash")
+        )
+        assertTrue("$renamed", renamed is WriteOutcome.Saved)
+
+        assertEquals("DoorDash", database.services().byId("svc-a")?.name)
+        assertEquals(
+            "the trip must still point at the same platform, so no figure moves",
+            "svc-a",
+            database.trips().byId("t9")?.serviceId,
+        )
+    }
+
+    @Test
+    fun `a name another platform already uses is refused, ignoring case`() = runBlocking {
+        database.services().upsert(DeliveryService(id = "svc-a", name = "DoorDash").toEntity())
+        database.services().upsert(DeliveryService(id = "svc-b", name = "Spark Driver").toEntity())
+
+        val clash = repository.saveService(
+            DeliveryService(id = "svc-b", name = "doordash")
+        )
+        assertTrue("two platforms must not share a name: $clash", clash is WriteOutcome.Refused)
+        assertEquals(
+            "the refused rename must not have been written",
+            "Spark Driver",
+            database.services().byId("svc-b")?.name,
+        )
+    }
+
+    @Test
+    fun `renaming a platform to its own name in different case is allowed`() = runBlocking {
+        database.services().upsert(DeliveryService(id = "svc-a", name = "doordash").toEntity())
+        val fixed = repository.saveService(DeliveryService(id = "svc-a", name = "DoorDash"))
+        assertTrue("$fixed", fixed is WriteOutcome.Saved)
+        assertEquals("DoorDash", database.services().byId("svc-a")?.name)
+    }
+
+    @Test
+    fun `turning a platform off takes it off new trips and keeps its history`() = runBlocking {
+        database.services().upsert(DeliveryService(id = "svc-a", name = "Gone Quiet").toEntity())
+        repository.saveTrip(trip("t10", serviceId = "svc-a"))
+
+        val off = repository.saveService(
+            DeliveryService(id = "svc-a", name = "Gone Quiet", active = false)
+        )
+        assertTrue("$off", off is WriteOutcome.Saved)
+
+        assertFalse(
+            "a platform turned off must not be offered on a new trip",
+            repository.services().first { it.id == "svc-a" }.active,
+        )
+        assertEquals(
+            "turning it off must not touch the trips recorded for it",
+            "svc-a",
+            database.trips().byId("t10")?.serviceId,
+        )
     }
 
     // ---- shifts -------------------------------------------------------------

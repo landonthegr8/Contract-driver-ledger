@@ -393,9 +393,48 @@ class LedgerRepository(
         WriteOutcome.Saved("Shift removed for good.")
     }
 
+    /**
+     * Adds a platform, renames one, or turns one off.
+     *
+     * Renaming is safe for history. A trip stores the platform's id and never
+     * its name, so correcting a name typed wrong -- or one an imported file
+     * misspelled -- fixes every past trip and the next export at once, without
+     * moving a single figure.
+     *
+     * Turning one off is how a platform stops appearing when recording a trip
+     * while its history stays exactly as it is. That is what [active] is for,
+     * and it is why there is no way to delete a platform: deleting would leave
+     * old trips naming an id with nothing behind it.
+     *
+     * A name already used by a DIFFERENT platform is refused. Two rows with
+     * the same name are indistinguishable in a picker and would split one
+     * platform's history for no reason.
+     */
     suspend fun saveService(service: DeliveryService): WriteOutcome = write("service") {
-        database.services().upsert(service.toEntity())
-        WriteOutcome.Saved("Service saved.")
+        val trimmed = service.name.trim()
+        val clash = database.services().byName(trimmed)
+        if (clash != null && clash.id != service.id) {
+            return@write WriteOutcome.Refused(
+                "You already have a platform called \"${clash.name}\"."
+            )
+        }
+
+        val previous = database.services().byId(service.id)
+        // Keep the row where it was in the list. New platforms go after the
+        // built-in ones, which is what serviceIdFor does for an import too.
+        val sortOrder = previous?.sortOrder ?: 100
+        database.services().upsert(service.copy(name = trimmed).toEntity(sortOrder))
+
+        val message = when {
+            previous == null -> "\"$trimmed\" added. It will show up when you record a trip."
+            !previous.name.equals(trimmed, ignoreCase = true) ->
+                "Renamed to \"$trimmed\". Every trip you recorded for it follows the new name."
+            previous.active && !service.active ->
+                "\"$trimmed\" turned off. It stops appearing on new trips; your history is kept."
+            !previous.active && service.active -> "\"$trimmed\" turned back on."
+            else -> "\"$trimmed\" saved."
+        }
+        WriteOutcome.Saved(message)
     }
 
     /**

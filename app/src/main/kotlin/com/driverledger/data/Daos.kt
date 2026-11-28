@@ -143,6 +143,9 @@ interface ServiceDao {
     @Query("SELECT * FROM services ORDER BY sort_order, name")
     suspend fun all(): List<ServiceEntity>
 
+    @Query("SELECT * FROM services WHERE id = :id")
+    suspend fun byId(id: String): ServiceEntity?
+
     @Query("SELECT * FROM services WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun byName(name: String): ServiceEntity?
 

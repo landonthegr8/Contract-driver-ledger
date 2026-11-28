@@ -137,6 +137,29 @@ object Strings {
     const val ROLLING_MPG = "Your average so far"
 
     // --- costs ---
+    const val SERVICES_TITLE = "Platforms you work"
+    const val SERVICES_INTRO =
+        "Your list, not a fixed menu. Add a platform this app has never heard " +
+        "of, correct a name that came in wrong, or turn one off for a while. " +
+        "Turning one off hides it when recording a trip and keeps every trip " +
+        "you already put in."
+    const val ADD_SERVICE = "Add a platform"
+    const val EDIT_SERVICE_TITLE = "Edit this platform"
+    const val SERVICE_NAME = "Name"
+    const val SERVICE_NAME_HELP = "Spelled the way you want to see it in your export"
+    const val SERVICE_NAME_NEEDED = "Give it the name you know it by"
+    const val SERVICE_NO_TRIPS = "No trips recorded for this one yet"
+    const val SERVICE_TURNED_OFF = "Turned off. Hidden on new trips; history kept."
+    const val SERVICE_ON = "Shows up when you record a trip"
+    const val SERVICE_OFF = "Hidden when you record a trip"
+    const val SERVICE_OFF_HELP =
+        "Turning it off changes no figure and loses no trip. Use it for a " +
+        "platform you have stopped working, or have not worked in months."
+    const val SERVICE_RENAME_HELP =
+        "Renaming is safe: a trip remembers which platform it was by an " +
+        "internal id, never by the name, so every trip you have already " +
+        "recorded follows the new spelling, and no total moves."
+
     const val COSTS_TITLE = "Running costs"
     const val COSTS_INTRO =
         "These are what it costs to run your car, beyond fuel. The app starts with " +
