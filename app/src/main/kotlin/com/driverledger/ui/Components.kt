@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
@@ -267,13 +269,38 @@ fun ConfirmDialog(
     confirmLabel: String,
     dismissLabel: String,
     destructive: Boolean = false,
+    /**
+     * Further paragraphs, shown under [body].
+     *
+     * For a change that cannot be undone, saying "are you sure?" is not
+     * enough: the driver has to be told what will actually happen to their
+     * figures. Those explanations do not fit on one line, so they go here and
+     * the whole body scrolls.
+     */
+    details: List<String> = emptyList(),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(body) },
+        text = {
+            // Scrollable. A warning the driver cannot read to the end on a
+            // phone-sized screen is not a warning.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(body)
+                details.forEach { detail ->
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(

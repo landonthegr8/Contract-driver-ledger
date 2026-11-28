@@ -170,9 +170,15 @@ The app starts with placeholders labelled "edit me", and the insurance one is
 set to zero. **Change them to your own numbers.** A figure invented by an app
 is not evidence.
 
-Each cost can be dated, which keeps your history true: when insurance goes up
-in March, end the old one in February and start a new one, and January's profit
-does not silently change.
+**Changing a cost changes your past figures too.** A cost is applied when a
+total is worked out, not when you enter it, so editing the amount or deleting
+the cost moves every figure it ever touched, including weeks you have already
+exported. Setting the amount to zero does the same thing. There is no way in
+this version to change a cost from a date onwards and leave earlier months
+alone, so **export first if you want a record of the numbers as they stand**.
+
+Deleting a cost is permanent: there is no undo and no copy is kept. The
+confirmation spells out exactly what will happen before you agree to it.
 
 ### Why does a standing charge share keep changing?
 
@@ -225,6 +231,17 @@ charge goes back to the remaining trips rather than being lost.
 **Setup → Your data → Delete every record** wipes all trips, fuel purchases and
 shifts for good. Your platforms, vehicles and cost settings are kept. Export
 first.
+
+**An operating cost is the one thing that is deleted permanently**, with no
+undo, because a cost is not a record of something that happened — it is a
+setting used to work out every total. Deleting one re-does all of those totals,
+so the confirmation explains the whole consequence before you agree. See
+"Running costs" above.
+
+**A platform cannot be deleted or renamed in this version.** Nothing is lost if
+a name is wrong — every trip keeps its pay, mileage and times — but a name
+typed into an imported file stays in your list. If that matters to you, say so
+and it can be added.
 
 ## When the app says it does not know
 

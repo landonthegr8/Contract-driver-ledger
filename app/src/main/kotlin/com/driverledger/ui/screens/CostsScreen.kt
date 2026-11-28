@@ -168,10 +168,33 @@ fun CostsScreen(
     }
 
     deleting?.let { rule ->
+        // Deleting an operating cost is permanent, by decision: there is no
+        // undo and no copy kept. So the confirmation has to explain the whole
+        // consequence rather than ask "are you sure?", because the one thing a
+        // driver cannot guess is that this reaches backwards into figures they
+        // have already filed.
         ConfirmDialog(
-            title = "Remove \"${rule.label}\"?",
-            body = "It stops being counted against every trip, including past ones. " +
-                "Your totals will change.",
+            title = "Delete \"${rule.label}\" for good?",
+            body = "This cannot be undone. The cost is removed permanently and " +
+                "the app keeps no copy of it.",
+            details = listOf(
+                "What is going: " + describeForDeletion(rule) + ".",
+                "Every total is worked out again, including days, weeks and months " +
+                    "you have already finished, exported, or used for your taxes. " +
+                    "The profit shown for those periods will go UP, because a cost " +
+                    "that was being charged against them no longer is. That is not " +
+                    "extra money you made. It is the same money, counted a " +
+                    "different way.",
+                "Your records are not touched. Every trip, mile, payment, tip and " +
+                    "fuel receipt stays exactly as it is, and fuel is measured from " +
+                    "your receipts rather than from these costs.",
+                "Changing the amount instead would move those same past figures, " +
+                    "and so would setting it to zero. There is no way inside the app " +
+                    "to remove this cost and keep your old numbers.",
+                "If you want a record of your figures as they stand now, tap " +
+                    "${Strings.CANCEL}, go to Setup \u2192 Your data \u2192 Export, save the " +
+                    "spreadsheet, and come back to this afterwards.",
+            ),
             confirmLabel = Strings.DELETE,
             dismissLabel = Strings.CANCEL,
             destructive = true,
@@ -299,6 +322,23 @@ private fun CostRuleDialog(
             TextButton(onClick = onDismiss) { Text(Strings.CANCEL) }
         },
     )
+}
+
+/**
+ * The cost in one line, for the deletion warning.
+ *
+ * Named in full -- what it charges, how much, and for a standing charge how it
+ * is spread -- because two rules can easily carry similar labels and the
+ * driver is about to remove one of them permanently.
+ */
+private fun describeForDeletion(rule: CostRule): String = when (rule.basis) {
+    CostBasis.FIXED_PER_PERIOD ->
+        "${amountLabel(rule)} for the whole " +
+            (rule.period?.name?.lowercase() ?: "period") +
+            ", shared out by " + allocationLabel(rule.allocation)
+    CostBasis.PER_MILE -> "${amountLabel(rule)}, charged on every mile"
+    CostBasis.PER_HOUR -> "${amountLabel(rule)}, charged on every hour"
+    CostBasis.PER_TRIP -> "${amountLabel(rule)}, charged on every trip"
 }
 
 private fun basisLabel(basis: CostBasis): String = when (basis) {
