@@ -472,6 +472,27 @@ up: API 36 is what Google Play requires, and the JDK is 17 either way.
 If you want to try AGP 9 again later, that `grep -c` is the gate. Zero means
 built-in Kotlin is finally usable.
 
+### The build warns that "the Kotlin Gradle plugin was loaded multiple times"
+
+Every build prints this, and it ends with advice that will break the build:
+
+```
+The Kotlin Gradle plugin was loaded multiple times in different subprojects...
+Please add the Kotlin plugin to the common parent project or the root project,
+then remove the versions in the subprojects.
+```
+
+**Do not follow it here.** Declaring Kotlin in the root build file is exactly
+what caused the failure in the next section: the root's classloader is a parent
+of each module's, so Kotlin would land in the parent while the Android plugin
+stays in :app's child loader, and a parent cannot see a child's classes. That
+cost a CI run to diagnose.
+
+This project instead declares every plugin version in `pluginManagement` in
+`settings.gradle.kts` and requests them by id, with no version, in each module.
+Kotlin and AGP then resolve into the same loader. The warning is the price of
+that arrangement and is safe to ignore.
+
 ### "ClassNotFoundException: com.android.build.gradle.BaseExtension"
 
 Hit on CI run 8, and the least obvious failure of the lot.
@@ -638,6 +659,24 @@ and a release copy can live on the phone at once.
 
 Either the app is unsigned (see step 6), or a copy signed with a different key
 is already installed (see above).
+
+### Lint does not analyze the :core module
+
+Every lint run prints this:
+
+```
+Warning: Lint will treat :core as an external dependency and not analyze it.
+ * Recommended Action: Apply the 'com.android.lint' plugin to java library
+   project :core. to enable lint to analyze those sources.
+```
+
+It is accurate. `:core` is a plain Kotlin library with no Android plugin, so
+Android lint skips it. That is a deliberate trade and worth knowing about: the
+module holding every money and mileage calculation is covered by its own 201
+unit tests rather than by lint, which is the stronger of the two for
+arithmetic. If you want lint over it as well, applying `com.android.lint` to
+`:core` is the documented way, and it would not change what the module
+depends on.
 
 ### Android lint fails the build
 
