@@ -15,7 +15,9 @@ import org.robolectric.RobolectricTestRunner
  * This is the test that keeps the central privacy promise true. Contract Driver Ledger
  * holds a driver's income, their hours and their mileage, and the reason it can
  * promise that none of it leaves the phone is that it has no way to send it:
- * no INTERNET permission, no location, no storage.
+ * no INTERNET permission and no storage permission. It does read location, to
+ * measure a drive, which is exactly why having no way to transmit matters more
+ * rather than less.
  *
  * A promise like that decays the moment someone adds a library that quietly
  * merges a permission into the manifest. So the merged manifest is checked
@@ -58,17 +60,55 @@ class PermissionPolicyTest {
     }
 
     @Test
-    fun `no permission defined by the Android platform is declared`() {
-        // The distinction that matters. A platform permission is a capability
-        // the system hands out -- the network, the location, another app's
-        // data. The app has none, and that is what makes "nothing leaves the
-        // phone" a fact about the build rather than an intention.
-        val declared = declaredPermissions()
-        assertEquals(
-            "No android.permission.* may be declared. Found: $declared",
-            emptyList<String>(),
-            declared.filter { it.startsWith("android.permission.") },
+    fun `the only platform permissions are the ones GPS mileage needs`() {
+        // This test used to assert that NO android.permission.* appeared at
+        // all, and it failed -- correctly and on purpose -- when GPS mileage
+        // was added. It is a tripwire, not an obstacle: the point is that
+        // adding a permission has to be a decision someone writes down, which
+        // is what this list is.
+        //
+        // Each one, and why it is unavoidable:
+        //   ACCESS_FINE_LOCATION    measures the drive.
+        //   ACCESS_COARSE_LOCATION  Android 12+ refuses a fine-location
+        //                           request that does not also ask for coarse.
+        //   FOREGROUND_SERVICE      keeps measuring once Maps is in front.
+        //   FOREGROUND_SERVICE_LOCATION  required for that service's type
+        //                           from Android 14.
+        //   POST_NOTIFICATIONS      the recording notice. The app refuses to
+        //                           record without it, so GPS is never read
+        //                           with nothing on screen saying so.
+        val allowed = setOf(
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.ACCESS_COARSE_LOCATION",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_LOCATION",
+            "android.permission.POST_NOTIFICATIONS",
         )
+        val declared = declaredPermissions().filter { it.startsWith("android.permission.") }
+        assertEquals(
+            "An unlisted platform permission appeared. Add it here only with a " +
+                "reason worth reading. Found: $declared",
+            emptyList<String>(),
+            declared.filterNot { it in allowed },
+        )
+    }
+
+    @Test
+    fun `there is still no permission that could send a record anywhere`() {
+        // The promise that survives GPS, and the one that makes GPS safe to
+        // offer at all: a trace of everywhere the driver went cannot leave the
+        // phone, because the app has no way to transmit anything.
+        val declared = declaredPermissions()
+        listOf(
+            android.Manifest.permission.INTERNET,
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.ACCESS_BACKGROUND_LOCATION",
+        ).forEach { forbidden ->
+            assertFalse(
+                "$forbidden must never be declared. Found: $declared",
+                declared.contains(forbidden),
+            )
+        }
     }
 
     private fun declaredPermissions(): List<String> {

@@ -4,12 +4,16 @@ An Android app for independent delivery drivers. It records the offers you are
 sent, works out what each trip really cost you to do, and tells you what you
 actually kept — then hands you the whole lot as a spreadsheet.
 
-Everything stays on your phone. The app asks for **no permission that gives it
-any capability** — no internet permission, so it has no way to send your
-records anywhere even if it wanted to; no location; no storage. (One
-permission does appear in the finished app, named and explained in
-[docs/SECURITY.md](docs/SECURITY.md): it is one the app defines for itself,
-satisfied only by its own signing key, and it grants access to nothing.)
+Everything stays on your phone. **There is no internet permission**, so the app
+has no way to send your records anywhere even if it wanted to — no platform, no
+analytics, no server, not by accident. No storage permission either: exporting
+goes through the system file picker, which reaches the one file you chose.
+
+It does ask for **location**, and only to measure a drive you start recording
+yourself. That is a real permission and it is listed and explained in
+[docs/SECURITY.md](docs/SECURITY.md) rather than glossed over. Having no way to
+transmit is what makes it safe to offer: a trace of everywhere you drove cannot
+leave the phone.
 
 ---
 
@@ -87,8 +91,11 @@ read their trips. Anything that claims to is reading your screen, holding your
 password, or guessing — so this app does none of it. You type an offer in a few
 seconds, or import a CSV you downloaded yourself.
 
-**It does not track your location.** Mileage is typed, or read off the
-odometer. There is no location permission.
+**It does not track you.** Mileage is typed, read off the odometer, or measured
+for one drive at a time that you start and stop yourself, with a notice on
+screen the whole time. There is no background location permission, so the app
+cannot read where you are unless you are using it, and the positions are turned
+into a distance and thrown away rather than stored.
 
 **It does not store card details.** The fuel form has a "paid with" label you
 choose — "Visa ...4821", "Fuel card", "Cash". It refuses anything that looks

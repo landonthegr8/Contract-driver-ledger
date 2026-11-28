@@ -6,14 +6,51 @@ promises stop.
 
 ## The permissions
 
-**The app requests no permission that grants it any capability.** Its own
-manifest declares none at all.
+**The app cannot send anything anywhere.** That is the promise, and it is a
+fact about the build rather than an intention.
 
 | Permission | Status | Consequence |
 | --- | --- | --- |
 | `INTERNET` | **not declared** | The app cannot make a network request. It cannot send records anywhere, contact a platform, or report analytics, even by mistake. |
-| Location | **not declared** | No tracking. Mileage is typed or read from the odometer. |
-| Storage | **not declared** | Exporting goes through the system file picker, which grants access to the one file the driver chose. |
+| `ACCESS_NETWORK_STATE` | **not declared** | It cannot even tell whether you are online. |
+| `ACCESS_BACKGROUND_LOCATION` | **not declared** | It can never read your location while you are not using it. |
+| Storage | **not declared** | Exporting goes through the system file picker, which reaches the one file you chose. |
+
+### Location, which the app does ask for
+
+Measuring a drive needs the satellites, so this is declared and used:
+
+| Permission | Why |
+| --- | --- |
+| `ACCESS_FINE_LOCATION` | Measures the drive you asked it to record. |
+| `ACCESS_COARSE_LOCATION` | Android 12 and later refuse a fine-location request that does not also ask for coarse, because the system offers you the choice between precise and approximate. |
+| `FOREGROUND_SERVICE` | Keeps the measurement running when you switch to Maps. An app that is merely open stops receiving location the moment it is backgrounded. |
+| `FOREGROUND_SERVICE_LOCATION` | Required from Android 14 for a foreground service of that type. |
+| `POST_NOTIFICATIONS` | The notice shown while recording. |
+
+Five things about how that is handled, each of which you can check in the code:
+
+- **Nothing records unless you start it.** There is no automatic tracking, no
+  geofence, no "always on". You tap to record a drive and you tap to stop.
+- **`ACCESS_BACKGROUND_LOCATION` is not requested and not needed.** Recording
+  always starts from a screen you are looking at, which is what Android allows
+  without it. The app has no way to begin reading your location on its own.
+- **No visible notice means no recording.** The documentation does not state
+  plainly whether a foreground service's notification still appears when
+  `POST_NOTIFICATIONS` has been refused, so the app refuses to record without
+  it. There is no state in which this reads GPS with nothing on screen saying
+  so. See `DriveRecorder.blockedReason`.
+- **The trace is never stored.** Positions are held in memory while a drive is
+  recording, turned into a single distance, and discarded. What can be saved is
+  a number of miles, and only if you confirm it. Nowhere does this app keep a
+  record of where you have been.
+- **It still cannot leave the phone.** No `INTERNET` permission. This is the
+  reason measuring mileage by GPS is safe to offer here and is not safe to
+  offer in an app that can phone home.
+
+The platform's own `LocationManager` is used rather than Google Play Services'
+fused provider. The fused provider would give slightly better positions for
+less battery; it would also add a Google dependency to an app that has none.
 
 ### The one entry in the merged manifest
 

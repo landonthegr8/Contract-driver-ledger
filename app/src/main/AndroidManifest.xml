@@ -2,15 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      Contract Driver Ledger requests NO permission from this file, and no
-      permission that grants it any capability.
+      Contract Driver Ledger asks for location, and for nothing else that
+      grants it any capability.
 
       It has no INTERNET permission, so it cannot contact a delivery platform,
-      an analytics service or anything else even by accident. It has no
-      location permission: mileage is typed or read from the odometer, never
-      tracked. It has no storage permission either, because exporting goes
-      through the system file picker, which grants access to the one file the
-      driver chose and nothing else.
+      an analytics service or anything else even by accident -- which is what
+      makes measuring mileage by GPS safe to offer: the trace has nowhere to
+      go. It has no storage permission either, because exporting goes through
+      the system file picker, which grants access to the one file the driver
+      chose and nothing else. Location is listed and explained below.
 
       One entry does reach the MERGED manifest, from androidx.core:
       <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, which that
@@ -26,6 +26,42 @@
       ship quietly.
     -->
 
+    <!--
+      Location, and nothing else.
+
+      ACCESS_FINE_LOCATION is the one that does the work. COARSE is declared
+      beside it because Android 12 and later refuse a fine-location request
+      that does not also ask for coarse: the system offers the driver the
+      choice between precise and approximate.
+
+      FOREGROUND_SERVICE and FOREGROUND_SERVICE_LOCATION are what let the
+      recording keep running once Google Maps comes to the front. An app that
+      is merely open stops receiving location when it is backgrounded, so the
+      alternative is a feature that quietly fails exactly when it is needed.
+
+      POST_NOTIFICATIONS is required rather than nice to have. The recording
+      service must show an ongoing notice while it reads GPS, and the app
+      refuses to record without permission to display it, so there is no state
+      in which this reads your location with nothing on screen saying so.
+
+      ACCESS_BACKGROUND_LOCATION is deliberately NOT here. Recording is always
+      started from a screen the driver is looking at, which is what Android
+      allows without it.
+
+      There is still no INTERNET permission. A GPS trace of everywhere you
+      drive cannot leave this phone, because the app has no way to send it.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Not required, so the app still installs on a device with no GPS. -->
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+
     <application
         android:name=".DriverLedgerApplication"
         android:allowBackup="true"
@@ -37,6 +73,11 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.DriverLedger">
+
+        <service
+            android:name=".track.DriveRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <activity
             android:name=".MainActivity"

@@ -62,27 +62,34 @@ jobs:
           "$aapt" dump badging "phone/contract-driver-ledger-debug-$stamp.apk" 2>/dev/null \
             | grep -i "uses-permission" || echo "  (none)"
 
-          # One permission is expected, and it is not a capability.
-          # androidx.core declares <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
-          # in its own manifest at protectionLevel "signature", so that a
-          # broadcast receiver registered as not-exported can still be
-          # protected on API levels before 33. It is defined by this app for
-          # this app: not a platform permission, never shown to the driver,
-          # and satisfied only by this app's own signing key. It grants access
-          # to nothing outside the app.
+          # An allow-list, written down on purpose. Every name here had to be
+          # argued for once; anything NOT here fails the build.
           #
-          # Anything else is a real capability -- INTERNET, location, storage
-          # -- and must not be here.
+          #   DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          #     androidx.core's own, at protectionLevel "signature". Not a
+          #     platform permission, never shown to the driver, satisfied only
+          #     by this app's signing key, grants access to nothing.
+          #   ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION
+          #     measures a drive the driver starts. Coarse is required beside
+          #     fine from Android 12.
+          #   FOREGROUND_SERVICE / FOREGROUND_SERVICE_LOCATION
+          #     keeps that measurement running when Maps comes to the front.
+          #   POST_NOTIFICATIONS
+          #     the recording notice. The app refuses to record without it.
+          #
+          # Still absent, and the gate exists to keep them absent: INTERNET,
+          # ACCESS_NETWORK_STATE, ACCESS_BACKGROUND_LOCATION and storage. The
+          # first is why GPS is safe to offer here at all.
           unexpected=$("$aapt" dump badging "phone/contract-driver-ledger-debug-$stamp.apk" 2>/dev/null \
             | grep -i "uses-permission" \
-            | grep -v "name='com\.driverledger\(\.debug\)\?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'" \
+            | grep -vE "name='(com\\.driverledger(\\.debug)?\\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION|android\\.permission\\.(ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|FOREGROUND_SERVICE|FOREGROUND_SERVICE_LOCATION|POST_NOTIFICATIONS))'" \
             || true)
           if [ -n "$unexpected" ]; then
             echo "$unexpected"
-            echo "::error::The built app declares a permission that grants a capability. It must declare none."
+            echo "::error::The built app declares a permission that is not on the allow-list in this workflow."
             exit 1
           fi
-          echo "No capability permissions, as intended."
+          echo "Only the allowed permissions, as intended."
           ls -lh phone/
 
       - name: Publish it so your phone can install it
