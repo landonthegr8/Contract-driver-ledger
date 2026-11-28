@@ -31,6 +31,12 @@ import org.robolectric.RobolectricTestRunner
  * not by reading a manifest, which is why it is named here explicitly rather
  * than waved through by a pattern.
  */
+/*
+ * These tests run against API 35, not compileSdk 36, because Robolectric's
+ * API 36 image needs Java 21 and this project builds on JDK 17. The reason is
+ * written out in app/src/test/resources/robolectric.properties, which sets it
+ * for every Robolectric test in the module.
+ */
 @RunWith(RobolectricTestRunner::class)
 class PermissionPolicyTest {
 

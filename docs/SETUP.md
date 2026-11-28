@@ -552,6 +552,38 @@ Two things make this trap easy to fall into:
   newer `androidx.core` than the one pinned here wins. The version in the
   catalogue is a floor, not a ceiling.
 
+### Robolectric: "UnsupportedOperationException at DefaultSdkProvider"
+
+The app's unit tests fail before any assertion runs, with a class-level
+failure and this and nothing else:
+
+```
+PermissionPolicyTest > classMethod FAILED
+    java.lang.UnsupportedOperationException at DefaultSdkProvider.java:170
+```
+
+It means Robolectric was asked for an Android version whose image needs a
+newer **Java** than the build is running. The message says neither which SDK
+nor which Java, which is what makes it expensive.
+
+Each of Robolectric's Android images records the Java version it needs, and
+you can read the list out of the library itself rather than searching for it:
+
+```bash
+# from ~/.gradle/caches, or download the jar from Maven Central
+unzip -o robolectric-4.16.jar 'org/robolectric/plugins/DefaultSdkProvider*'
+javap -p -c org/robolectric/plugins/DefaultSdkProvider.class | grep -A7 'bipush        36'
+```
+
+For Robolectric 4.16 that prints API 34 and 35 requiring Java **17** and API
+36 requiring Java **21**. This project builds on JDK 17, because that is what
+AGP 8.13 requires, so `app/src/test/resources/robolectric.properties` pins
+Robolectric to `sdk=35`. The tests involved assert manifest-level facts that
+did not change between those levels.
+
+If the project ever moves to JDK 21, that pin can be raised to 36 and the file
+deleted.
+
 ### A Kotlin or KSP version error
 
 This project pins Kotlin **2.4.21** with KSP **2.3.14**.
