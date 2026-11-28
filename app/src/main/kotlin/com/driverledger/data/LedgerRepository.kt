@@ -301,6 +301,73 @@ class LedgerRepository(
         WriteOutcome.Saved("Service saved.")
     }
 
+    /**
+     * Names service ids for an import, without suspending and without writing.
+     *
+     * The CSV importer in :core is a plain synchronous parse on purpose: it
+     * touches no database, so its result depends only on its input and can be
+     * checked by a test with no Android around it. That is why it takes a
+     * `(String) -> String` for naming services, and why it cannot call
+     * [serviceIdFor], which suspends because it may insert a row.
+     *
+     * So the names are resolved against a snapshot taken before the parse. A
+     * name the driver already uses resolves to its existing id. A name that is
+     * new gets an id minted here and is handed back by [newServices], for the
+     * caller to save only if the driver goes ahead.
+     *
+     * That also fixes a smaller problem. Reading a file used to create service
+     * rows during the preview, before the driver had agreed to anything, so
+     * cancelling still left new services behind. Nothing is written now until
+     * the import is confirmed.
+     *
+     * Matching ignores case and surrounding spaces, which is what the
+     * `COLLATE NOCASE` lookup in [serviceIdFor] does.
+     */
+    class ServiceNaming internal constructor(
+        existing: Map<String, String>,
+        private val newId: () -> String,
+    ) {
+        private val known: MutableMap<String, String> = existing.toMutableMap()
+        private val minted: MutableMap<String, DeliveryService> = LinkedHashMap()
+
+        /** The names that were not already in use, in the order they appeared. */
+        val newServices: List<DeliveryService> get() = minted.values.toList()
+
+        fun idFor(name: String): String {
+            val trimmed = name.trim()
+            val key = trimmed.lowercase()
+            known[key]?.let { return it }
+            return minted.getOrPut(key) { DeliveryService(id = newId(), name = trimmed) }.id
+        }
+    }
+
+    /** Takes the snapshot [ServiceNaming] needs. */
+    suspend fun serviceNaming(): ServiceNaming = ServiceNaming(
+        existing = services().associate { it.name.trim().lowercase() to it.id },
+        newId = newId,
+    )
+
+    /**
+     * Saves an import in one step: first the service names the file
+     * introduced, then the trips that point at them.
+     *
+     * The order matters. A trip naming a service that was never written would
+     * be a record pointing at nothing, so the services go first, and both
+     * happen under the same error handling: if either fails, the message says
+     * so and says that nothing has been changed.
+     */
+    suspend fun saveImport(
+        newServices: List<DeliveryService>,
+        trips: List<Trip>,
+    ): WriteOutcome = write("import") {
+        newServices.forEach { database.services().upsert(it.toEntity(sortOrder = 100)) }
+        val stamped = trips.map { it.copy(updatedAt = clock()).toEntity() }
+        database.trips().upsertAll(stamped)
+        WriteOutcome.Saved(
+            if (trips.size == 1) "1 trip saved." else "${trips.size} trips saved."
+        )
+    }
+
     /** Finds a service by name, adding it if the driver has not used it before. */
     suspend fun serviceIdFor(name: String): String {
         val trimmed = name.trim()

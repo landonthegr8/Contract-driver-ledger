@@ -34,6 +34,7 @@ import com.driverledger.core.importer.Csv
 import com.driverledger.core.importer.ImportResult
 import com.driverledger.core.importer.TripField
 import com.driverledger.core.importer.TripImporter
+import com.driverledger.core.model.DeliveryService
 import com.driverledger.data.LedgerRepository
 import com.driverledger.export.ExportWriter
 import com.driverledger.ui.ConfirmDialog
@@ -252,6 +253,12 @@ private fun ImportDialog(
     }
     var defaultService by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<ImportResult?>(null) }
+    // Service names in the file that the driver does not use yet. They are
+    // named during the preview but not written until the import is confirmed,
+    // so backing out of a preview leaves nothing behind.
+    var newServices by remember(text) {
+        mutableStateOf<List<DeliveryService>>(emptyList())
+    }
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -325,12 +332,17 @@ private fun ImportDialog(
                                 defaultService = defaultService.takeIf { it.isNotBlank() },
                                 zone = zone,
                             )
+                            // The importer is a plain synchronous parse, so it
+                            // cannot call a suspending lookup. It names services
+                            // against a snapshot taken here instead.
+                            val naming = repository.serviceNaming()
                             val importer = TripImporter(
                                 mapping = columns,
-                                serviceIdFor = { name -> repository.serviceIdFor(name) },
+                                serviceIdFor = naming::idFor,
                                 vehicleId = repository.entryDefaults().vehicleId,
                             )
                             result = withContext(Dispatchers.Default) { importer.import(text) }
+                            newServices = naming.newServices
                         }
                     },
                 ) {
@@ -341,7 +353,7 @@ private fun ImportDialog(
                     enabled = outcome.importedCount > 0,
                     onClick = {
                         scope.launch {
-                            val write = repository.saveTrips(outcome.trips)
+                            val write = repository.saveImport(newServices, outcome.trips)
                             onImported(
                                 when (write) {
                                     is com.driverledger.data.WriteOutcome.Saved -> write.message

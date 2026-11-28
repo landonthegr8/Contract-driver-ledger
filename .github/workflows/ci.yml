@@ -103,37 +103,60 @@ jobs:
       # fixing; neither is worth standing between a working app and the phone
       # it is for. A compile error still stops everything, as it must.
       - name: Assemble the debug app
-        run: ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug -Pandroid=true --no-daemon --stacktrace \
+            2>&1 | tee /tmp/assemble.log
 
-      # Only runs when the step above failed. An Android library states the
-      # compileSdk and AGP version it demands of its consumers inside its own
-      # .aar, and nowhere else -- not in its POM, and not in its release notes.
-      # When CheckAarMetadata rejects a dependency it names the offender but not
-      # the whole picture, and Google's Maven repository is not reachable from
-      # every environment, so working out which versions are compatible can
-      # otherwise take a round trip per guess. This prints the demands of every
-      # .aar the failed build downloaded, which is the whole answer at once.
-      - name: What each dependency demands (only on failure)
+      # Only runs when the step above failed, and prints the two things worth
+      # reading, at the very end of the log where they are easy to find. Gradle
+      # puts a 200-line stack trace after the real message and the compiler puts
+      # its errors hundreds of lines before it, so finding out what went wrong
+      # otherwise means paging through the whole log.
+      - name: Why it failed (only on failure)
         if: failure()
         run: |
           set -u
-          printf '%-62s %-14s %s\n' DEPENDENCY minCompileSdk minAgpVersion
-          printf '%-62s %-14s %s\n' ---------- ------------- -------------
-          find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" \
-               -name '*.aar' -print 2>/dev/null | sort | while read -r aar; do
+          echo "===== compiler errors ====="
+          if grep -q '^e: ' /tmp/assemble.log; then
+            grep '^e: ' /tmp/assemble.log | sed 's|^e: file://||' | head -200
+          else
+            echo "(none: this was not a Kotlin compile error)"
+          fi
+
+          echo
+          echo "===== dependencies this project is too old for ====="
+          # A library records the compileSdk and AGP version it demands of its
+          # users inside its own .aar and nowhere else: not the POM, not Maven
+          # metadata, not reliably the release notes. So read them.
+          want=$(sed -n 's/^compileSdk = "\([0-9]*\)"/\1/p' \
+                 gradle/libs.versions.toml | head -1)
+          echo "This project compiles against API ${want}."
+          offenders=0
+          while read -r aar; do
             meta=$(unzip -p "$aar" \
               META-INF/com/android/build/gradle/aar-metadata.properties \
               2>/dev/null) || continue
             sdk=$(printf '%s' "$meta" | sed -n 's/^minCompileSdk=//p' | head -1)
+            case "$sdk" in ''|*[!0-9]*) continue ;; esac
+            [ "$sdk" -le "$want" ] && continue
             agp=$(printf '%s' "$meta" | sed -n 's/^minAgpVersion=//p' | head -1)
-            # .../modules-2/files-2.1/<group>/<name>/<version>/<hash>/<file>
             name=$(basename "$(dirname "$(dirname "$(dirname "$aar")")")")
             ver=$(basename "$(dirname "$(dirname "$aar")")")
-            printf '%-62s %-14s %s\n' "$name:$ver" "${sdk:-unstated}" "${agp:-unstated}"
-          done
-          echo
-          echo "compileSdk of this project:"
-          grep -E '^(compileSdk|targetSdk) =' gradle/libs.versions.toml || true
+            printf '  %-52s wants API %-5s AGP %s\n' \
+              "$name:$ver" "$sdk" "${agp:-unstated}"
+            offenders=$((offenders + 1))
+          done <<EOF
+          $(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" \
+              -name '*.aar' 2>/dev/null | sort)
+          EOF
+          if [ "$offenders" -eq 0 ]; then
+            echo "  (none: every dependency is happy with API ${want})"
+          else
+            echo
+            echo "Pick older versions of those, or raise compileSdk if the"
+            echo "Android Gradle plugin and the SDK platform allow it."
+          fi
 
       - name: Inspect what was built
         run: |
