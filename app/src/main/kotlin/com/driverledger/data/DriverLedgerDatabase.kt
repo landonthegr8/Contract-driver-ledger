@@ -34,6 +34,7 @@ import androidx.room.RoomDatabase
         ServiceEntity::class,
         VehicleEntity::class,
         CostRuleEntity::class,
+        DriveRecordingEntity::class,
     ],
     version = DriverLedgerDatabase.VERSION,
     exportSchema = true,
@@ -46,16 +47,79 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun services(): ServiceDao
     abstract fun vehicles(): VehicleDao
     abstract fun costRules(): CostRuleDao
+    abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 1
+        const val VERSION: Int = 2
         const val NAME: String = "driverledger.db"
 
         /**
-         * Migrations from every earlier version. Empty at version 1, and the
-         * place every future change is added.
+         * Migration 1 to 2: shop-and-deliver, and measured drives.
+         *
+         * Three statements, all additive. Two new nullable columns on trips,
+         * and one new table. Nothing existing is altered, renamed or dropped,
+         * so every record written by version 1 survives untouched and reads
+         * back with nulls in the new columns -- which is exactly what the
+         * model means by "not recorded".
+         *
+         * ALTER TABLE ... ADD COLUMN is the one schema change SQLite performs
+         * without rewriting the table, so this cannot half-apply the way a
+         * table rebuild can.
          */
-        val MIGRATIONS: Array<androidx.room.migration.Migration> = emptyArray()
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            // Room 2.x hands a SupportSQLiteDatabase here. Room 3 replaced
+            // that with an androidx.sqlite.SQLiteConnection, which is why its
+            // documentation shows a different signature and why
+            // SupportSQLiteConnection exists at all -- it adapts the old type
+            // to the new interface. This project is on room 2.8.5.
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE trips ADD COLUMN shopping_started_at INTEGER"
+                )
+                db.execSQL(
+                    "ALTER TABLE trips ADD COLUMN item_count INTEGER"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS drive_recordings (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        started_at INTEGER NOT NULL,
+                        ended_at INTEGER NOT NULL,
+                        milli_miles INTEGER NOT NULL,
+                        counted_fixes INTEGER NOT NULL,
+                        discarded_fixes INTEGER NOT NULL,
+                        doubtful INTEGER NOT NULL,
+                        trip_id TEXT,
+                        leg TEXT,
+                        shift_id TEXT,
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_drive_recordings_trip_id " +
+                        "ON drive_recordings (trip_id)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_drive_recordings_shift_id " +
+                        "ON drive_recordings (shift_id)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_drive_recordings_started_at " +
+                        "ON drive_recordings (started_at)"
+                )
+            }
+        }
+
+        /**
+         * Migrations from every earlier version, in order.
+         *
+         * A missing migration must fail loudly on a developer's machine rather
+         * than erase a driver's records on a phone, which is why there is no
+         * destructive fallback below.
+         */
+        val MIGRATIONS: Array<androidx.room.migration.Migration> =
+            arrayOf(MIGRATION_1_2)
 
         fun build(context: Context): DriverLedgerDatabase =
             Room.databaseBuilder(context, DriverLedgerDatabase::class.java, NAME)

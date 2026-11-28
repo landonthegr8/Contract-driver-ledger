@@ -214,3 +214,33 @@ interface CostRuleDao {
     @Query("DELETE FROM cost_rules")
     suspend fun deleteEverything()
 }
+
+/**
+ * Drives measured by GPS.
+ *
+ * Deliberately plain: a recording is written once when the driver accepts a
+ * measurement and is never edited. There is no soft delete because there is
+ * nothing here a driver would want back -- the figure they kept lives on the
+ * trip, and this is only the note saying where it came from.
+ */
+@Dao
+interface DriveRecordingDao {
+
+    @Query("SELECT * FROM drive_recordings ORDER BY started_at DESC")
+    fun observeAll(): Flow<List<DriveRecordingEntity>>
+
+    @Query("SELECT * FROM drive_recordings ORDER BY started_at DESC")
+    suspend fun all(): List<DriveRecordingEntity>
+
+    @Query("SELECT * FROM drive_recordings WHERE trip_id = :tripId ORDER BY started_at")
+    suspend fun forTrip(tripId: String): List<DriveRecordingEntity>
+
+    @Upsert
+    suspend fun upsert(recording: DriveRecordingEntity)
+
+    @Query("DELETE FROM drive_recordings WHERE id = :id")
+    suspend fun purge(id: String)
+
+    @Query("DELETE FROM drive_recordings")
+    suspend fun deleteEverything()
+}

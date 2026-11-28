@@ -43,6 +43,13 @@ data class TripEntity(
     @ColumnInfo(name = "offered_milli_miles") val offeredMilliMiles: Long?,
 
     @ColumnInfo(name = "accepted_at") val acceptedAt: Long?,
+    /**
+     * Walking into the store, for a shop-and-deliver order. Added in schema 2
+     * as nullable, so every trip written by schema 1 is still valid.
+     */
+    @ColumnInfo(name = "shopping_started_at") val shoppingStartedAt: Long? = null,
+    /** How many items the order was. Nullable: unknown is not zero. */
+    @ColumnInfo(name = "item_count") val itemCount: Int? = null,
     @ColumnInfo(name = "started_at") val startedAt: Long?,
     @ColumnInfo(name = "completed_at") val completedAt: Long?,
 
@@ -153,4 +160,52 @@ data class CostRuleEntity(
 
     @ColumnInfo(name = "vehicle_id") val vehicleId: String?,
     val active: Boolean,
+)
+
+/**
+ * One drive measured by GPS.
+ *
+ * Kept apart from the trip's own mileage columns on purpose. A trip's
+ * `actual_milli_miles` is the figure used in every calculation, whether the
+ * driver typed it or accepted a measurement; this table is the record of where
+ * a measured one came from, and of how much the receiver threw away getting
+ * it. Without that a measured 7.4 and a typed 7.4 would be indistinguishable
+ * afterwards, in the app and in the export.
+ *
+ * No positions are stored. There is no column for a latitude anywhere in this
+ * schema, and there never should be: the trace exists only in memory while the
+ * drive is recording. This is the distance and the confidence, nothing else.
+ *
+ * No foreign keys, like the rest of this schema. A trip is soft-deleted rather
+ * than removed, so a key would buy nothing and would make an undo harder.
+ */
+@Entity(
+    tableName = "drive_recordings",
+    indices = [Index("trip_id"), Index("shift_id"), Index("started_at")],
+)
+data class DriveRecordingEntity(
+    @PrimaryKey val id: String,
+
+    @ColumnInfo(name = "started_at") val startedAt: Long,
+    @ColumnInfo(name = "ended_at") val endedAt: Long,
+
+    /** The measured distance, in thousandths of a mile. */
+    @ColumnInfo(name = "milli_miles") val milliMiles: Long,
+
+    /** How many positions were believed, and how many were dropped. */
+    @ColumnInfo(name = "counted_fixes") val countedFixes: Int,
+    @ColumnInfo(name = "discarded_fixes") val discardedFixes: Int,
+
+    /**
+     * Whether the measurement flagged itself as not worth trusting: fewer than
+     * two usable positions, or more thrown away than kept.
+     */
+    @ColumnInfo(name = "doubtful") val doubtful: Boolean,
+
+    /** What it was attached to, if the driver attached it to anything. */
+    @ColumnInfo(name = "trip_id") val tripId: String? = null,
+    @ColumnInfo(name = "leg") val leg: String? = null,
+    @ColumnInfo(name = "shift_id") val shiftId: String? = null,
+
+    @ColumnInfo(name = "created_at") val createdAt: Long,
 )
