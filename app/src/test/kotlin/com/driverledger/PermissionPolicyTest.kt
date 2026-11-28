@@ -3,7 +3,8 @@ package com.driverledger
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -85,28 +86,89 @@ class PermissionPolicyTest {
     }
 
     @Test
-    fun `cloud backup is switched off for the database`() {
-        // The records are excluded from cloud backup on purpose, so a driver's
-        // earnings are not copied to a Google account. Device-to-device
-        // transfer is allowed, which is a direct move between their own
-        // phones. See res/xml/data_extraction_rules.xml.
+    fun `backup stays on, because a device-to-device transfer needs it`() {
+        // allowBackup stays true so that setting up a new phone from the old
+        // one brings the records across. What keeps the records out of the
+        // CLOUD leg is the two rules files, checked below.
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val info = context.applicationInfo
-
-        // allowBackup stays true so that device-to-device transfer works; the
-        // rules in res/xml/data_extraction_rules.xml are what exclude the
-        // database from the cloud leg.
         assertEquals(
             "allowBackup must stay on for device-to-device transfer",
             android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP,
             info.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP,
         )
-        // And the rules resource must actually be attached, or the exclusions
-        // above are not in force at all.
-        assertNotEquals(
-            "dataExtractionRules must be declared in the manifest",
-            0,
-            info.dataExtractionRulesRes,
+    }
+
+    /**
+     * The backup split, checked where it is actually written down.
+     *
+     * `ApplicationInfo` has no public field for the dataExtractionRules
+     * resource. An earlier version of this test referred to one, which is why
+     * it did not compile. So the manifest and the two rules files are read as
+     * files instead, and this is honest about what that proves: that the
+     * repository still declares the split and still says what SECURITY.md
+     * claims. Whether Android honours the rules is Android's contract and not
+     * something a unit test on a workstation can demonstrate.
+     */
+    @Test
+    fun `the manifest declares both backup rule files`() {
+        val manifest = moduleFile("src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "android:dataExtractionRules must stay declared, for Android 12 and later",
+            manifest.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\""),
         )
+        assertTrue(
+            "android:fullBackupContent must stay declared, for Android 11 and earlier",
+            manifest.contains("android:fullBackupContent=\"@xml/backup_rules\""),
+        )
+    }
+
+    @Test
+    fun `the database is kept out of cloud backup but moves between phones`() {
+        val rules = moduleFile("src/main/res/xml/data_extraction_rules.xml").readText()
+        val cloud = rules.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>")
+        val transfer = rules
+            .substringAfter("<device-transfer>")
+            .substringBefore("</device-transfer>")
+        assertTrue(
+            "cloud-backup must exclude the database. Found: $cloud",
+            cloud.contains("<exclude domain=\"database\""),
+        )
+        assertTrue(
+            "device-transfer must include the database. Found: $transfer",
+            transfer.contains("<include domain=\"database\""),
+        )
+    }
+
+    @Test
+    fun `on Android 11 and earlier, where the two cannot be told apart, nothing is backed up`() {
+        val old = moduleFile("src/main/res/xml/backup_rules.xml").readText()
+        assertTrue(
+            "the pre-12 rules must exclude the database. Found: $old",
+            old.contains("<exclude domain=\"database\""),
+        )
+        assertFalse(
+            "the pre-12 rules must include nothing, since a cloud backup " +
+                "cannot be distinguished there. Found: $old",
+            old.contains("<include"),
+        )
+    }
+
+    /**
+     * Finds a file in the :app module whatever directory the test runs from.
+     *
+     * Gradle starts a test with the module directory as its working directory,
+     * but that is a default rather than a promise, so the likely places are
+     * tried and the failure names where it looked.
+     */
+    private fun moduleFile(relative: String): java.io.File {
+        val candidates = listOf(relative, "app/$relative", "../app/$relative")
+            .map { java.io.File(it) }
+        return candidates.firstOrNull { it.isFile }
+            ?: throw AssertionError(
+                "Could not find $relative. Working directory is " +
+                    java.io.File(".").absolutePath + ". Tried: " +
+                    candidates.joinToString { it.absolutePath }
+            )
     }
 }
