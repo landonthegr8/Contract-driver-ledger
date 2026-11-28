@@ -37,6 +37,28 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # A second of Python, before anything slow runs. A stray "--" inside an
+      # XML comment is illegal and makes the manifest unparseable, which
+      # otherwise shows up 30 seconds into the Android job as a wall of
+      # manifest-merger stack trace. This job needs no Android SDK, so it is
+      # the cheapest place to catch it.
+      - name: Check every XML file is well formed
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, sys, xml.dom.minidom
+          bad = []
+          files = sorted(pathlib.Path("app/src").rglob("*.xml"))
+          for f in files:
+              try:
+                  xml.dom.minidom.parse(str(f))
+              except Exception as problem:
+                  bad.append((f, problem))
+          for f, problem in bad:
+              print(f"::error file={f}::{problem}")
+          print(f"{len(files)} XML files checked, {len(bad)} malformed")
+          sys.exit(1 if bad else 0)
+          PYEOF
+
       - name: Run the calculation test suite
         run: ./gradlew :core:test -Pandroid=false --no-daemon --stacktrace
 
@@ -196,7 +218,18 @@ jobs:
           set -u
           # Whichever of the three steps ran. Assemble, the unit tests and lint
           # each tee their output, so this works for a failure in any of them.
-          logs=$(ls /tmp/assemble.log /tmp/tests.log /tmp/lint.log 2>/dev/null)
+          #
+          # Built with a loop rather than `logs=$(ls a b c 2>/dev/null)`,
+          # because GitHub runs every step under `bash -e` and ls exits
+          # non-zero when ANY operand is missing -- which killed this step
+          # before it printed a word. It passed when tested locally only
+          # because the local run did not use -e.
+          logs=""
+          for candidate in /tmp/assemble.log /tmp/tests.log /tmp/lint.log; do
+            if [ -f "$candidate" ]; then
+              logs="$logs $candidate"
+            fi
+          done
           if [ -z "$logs" ]; then
             echo "No build log was produced: the failure was before Gradle ran."
             exit 0

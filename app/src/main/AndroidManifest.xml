@@ -6,7 +6,7 @@
       grants it any capability.
 
       It has no INTERNET permission, so it cannot contact a delivery platform,
-      an analytics service or anything else even by accident -- which is what
+      an analytics service or anything else even by accident, which is what
       makes measuring mileage by GPS safe to offer: the trace has nowhere to
       go. It has no storage permission either, because exporting goes through
       the system file picker, which grants access to the one file the driver
