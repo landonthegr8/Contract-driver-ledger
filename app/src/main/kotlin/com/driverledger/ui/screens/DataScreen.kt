@@ -341,8 +341,16 @@ private fun ImportDialog(
                                 serviceIdFor = naming::idFor,
                                 vehicleId = repository.entryDefaults().vehicleId,
                             )
-                            result = withContext(Dispatchers.Default) { importer.import(text) }
+                            val outcome = withContext(Dispatchers.Default) {
+                                importer.import(text)
+                            }
+                            // The new service names are recorded BEFORE the
+                            // result, because setting the result is what draws
+                            // the confirm button. The other order leaves a
+                            // frame in which confirming would save trips
+                            // pointing at services that were never created.
                             newServices = naming.newServices
+                            result = outcome
                         }
                     },
                 ) {

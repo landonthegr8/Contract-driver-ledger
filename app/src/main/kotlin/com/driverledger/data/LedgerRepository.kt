@@ -13,7 +13,10 @@ import com.driverledger.core.money.Miles
 import com.driverledger.core.store.LedgerSnapshot
 import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
+import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -27,8 +30,19 @@ import java.time.ZoneId
  * and an [undo] has to be offered where one makes sense.
  */
 sealed interface WriteOutcome {
-    /** Saved. [undo] puts things back, where that is possible. */
-    data class Saved(val message: String, val undo: (suspend () -> Unit)? = null) : WriteOutcome
+    /**
+     * Saved. [undo] puts things back, where that is possible.
+     *
+     * The undo returns its own [WriteOutcome], because putting a record back
+     * can fail too -- the database can be full, or the row can have been
+     * purged in between -- and a driver who taps Undo and is told nothing has
+     * to assume it worked. It did not used to return anything, and anything it
+     * threw was raised inside the snackbar's coroutine, which crashes the app.
+     */
+    data class Saved(
+        val message: String,
+        val undo: (suspend () -> WriteOutcome)? = null,
+    ) : WriteOutcome
 
     /** Refused before anything was written, because the input was not valid. */
     data class Refused(val message: String) : WriteOutcome
@@ -106,6 +120,12 @@ class LedgerRepository(
                         ?: "Your records could not be read.",
                     failure,
                 )
+            } catch (cancelled: CancellationException) {
+                // Not a failure. CancellationException is an
+                // IllegalStateException and therefore a RuntimeException, so
+                // the catch below would otherwise swallow it and break
+                // structured concurrency.
+                throw cancelled
             } catch (problem: RuntimeException) {
                 LoadOutcome.Failed(
                     "Some of your records could not be read. Nothing has been changed. " +
@@ -114,6 +134,19 @@ class LedgerRepository(
                     problem,
                 )
             }
+        }.catch { problem ->
+            // The try above only covers turning rows into a ledger. If a query
+            // itself fails, the exception arrives from upstream and would be
+            // thrown into the composable collecting it, which crashes the app.
+            if (problem is CancellationException) throw problem
+            emit(
+                LoadOutcome.Failed(
+                    "Your records could not be read. Nothing has been changed. " +
+                        "Details: " + (problem.message?.takeIf { it.isNotBlank() }
+                        ?: problem::class.simpleName ?: "unknown error"),
+                    problem,
+                )
+            )
         }
     }
 
@@ -132,6 +165,8 @@ class LedgerRepository(
         )
     } catch (failure: StorageFailure) {
         throw failure
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (problem: RuntimeException) {
         throw StorageFailure("Your records could not be read: ${problem.message}", problem)
     }
@@ -198,7 +233,14 @@ class LedgerRepository(
         WriteOutcome.Saved(
             message = "Trip deleted.",
             undo = {
-                database.trips().restore(existing.id, clock().toEpochMilli())
+                write("trip") {
+                    if (database.trips().byId(existing.id) == null) {
+                        WriteOutcome.Refused("That trip has since been removed for good.")
+                    } else {
+                        database.trips().restore(existing.id, clock().toEpochMilli())
+                        WriteOutcome.Saved("Trip put back.")
+                    }
+                }
             },
         )
     }
@@ -219,7 +261,18 @@ class LedgerRepository(
         database.fuelPurchases().markDeleted(id, clock().toEpochMilli())
         WriteOutcome.Saved(
             message = "Fuel purchase deleted. Fuel costs have been worked out again.",
-            undo = { database.fuelPurchases().restore(existing.id, clock().toEpochMilli()) },
+            undo = {
+                write("fuel purchase") {
+                    if (database.fuelPurchases().byId(existing.id) == null) {
+                        WriteOutcome.Refused(
+                            "That fuel purchase has since been removed for good."
+                        )
+                    } else {
+                        database.fuelPurchases().restore(existing.id, clock().toEpochMilli())
+                        WriteOutcome.Saved("Fuel purchase put back. Fuel costs recalculated.")
+                    }
+                }
+            },
         )
     }
 
@@ -231,17 +284,33 @@ class LedgerRepository(
     /** Starts a shift, closing any that was left running. */
     suspend fun startShift(label: String?, vehicleId: String?): WriteOutcome = write("shift") {
         val now = clock()
-        database.shifts().openShift()?.let { stale ->
-            database.shifts().close(stale.id, now.toEpochMilli())
+        // One transaction: closing the old shift and opening the new one
+        // either both happen or neither does. Two separate writes could leave
+        // no shift open at all if the second failed.
+        database.withTransaction {
+            val stale = database.shifts().openShift()
+            if (stale != null) {
+                database.shifts().close(stale.id, now.toEpochMilli())
+            }
+            val shift = Shift(
+                id = newId(),
+                startedAt = now,
+                label = label?.takeIf { it.isNotBlank() },
+                vehicleId = vehicleId,
+            )
+            database.shifts().upsert(shift.toEntity())
+            // Said out loud. A shift left running since yesterday has just been
+            // closed as of now, which changes that shift's hours, and a driver
+            // who is not told will not know to correct it.
+            if (stale == null) {
+                WriteOutcome.Saved("Shift started.")
+            } else {
+                WriteOutcome.Saved(
+                    "Shift started. A previous shift was still running and has " +
+                        "been ended now -- check its hours if that is wrong."
+                )
+            }
         }
-        val shift = Shift(
-            id = newId(),
-            startedAt = now,
-            label = label?.takeIf { it.isNotBlank() },
-            vehicleId = vehicleId,
-        )
-        database.shifts().upsert(shift.toEntity())
-        WriteOutcome.Saved("Shift started.")
     }
 
     /**
@@ -275,7 +344,7 @@ class LedgerRepository(
     /** Changes the recorded drive home for a shift after the fact. */
     suspend fun setShiftHomeMiles(shiftId: String, homeMiles: Miles?): WriteOutcome =
         write("shift") {
-            val existing = database.shifts().all().firstOrNull { it.id == shiftId }
+            val existing = database.shifts().byId(shiftId)
                 ?: return@write WriteOutcome.Refused("That shift is no longer there.")
             val now = clock()
             database.shifts().upsert(
@@ -291,9 +360,37 @@ class LedgerRepository(
         WriteOutcome.Saved("Shift saved.")
     }
 
+    /**
+     * Marks a shift deleted and offers to put it back.
+     *
+     * This used to write the stamp and say "Shift deleted." with no undo and
+     * no check that the shift existed -- and ShiftDao had no restore query at
+     * all, so a shift deleted by mistake could not be recovered from inside
+     * the app even though its row was still there. Trips and fuel purchases
+     * always had both.
+     */
     suspend fun deleteShift(id: String): WriteOutcome = write("shift") {
+        val existing = database.shifts().byId(id)
+            ?: return@write WriteOutcome.Refused("That shift is no longer there.")
         database.shifts().markDeleted(id, clock().toEpochMilli())
-        WriteOutcome.Saved("Shift deleted.")
+        WriteOutcome.Saved(
+            message = "Shift deleted.",
+            undo = {
+                write("shift") {
+                    if (database.shifts().byId(existing.id) == null) {
+                        WriteOutcome.Refused("That shift has since been removed for good.")
+                    } else {
+                        database.shifts().restore(existing.id, clock().toEpochMilli())
+                        WriteOutcome.Saved("Shift put back.")
+                    }
+                }
+            },
+        )
+    }
+
+    suspend fun purgeShift(id: String): WriteOutcome = write("shift") {
+        database.shifts().purge(id)
+        WriteOutcome.Saved("Shift removed for good.")
     }
 
     suspend fun saveService(service: DeliveryService): WriteOutcome = write("service") {
@@ -360,12 +457,18 @@ class LedgerRepository(
         newServices: List<DeliveryService>,
         trips: List<Trip>,
     ): WriteOutcome = write("import") {
-        newServices.forEach { database.services().upsert(it.toEntity(sortOrder = 100)) }
-        val stamped = trips.map { it.copy(updatedAt = clock()).toEntity() }
-        database.trips().upsertAll(stamped)
-        WriteOutcome.Saved(
-            if (trips.size == 1) "1 trip saved." else "${trips.size} trips saved."
-        )
+        // One transaction. Writing the services and then failing on the trips
+        // would leave service names the driver never typed and no trips using
+        // them; failing the other way would leave trips pointing at services
+        // that do not exist.
+        database.withTransaction {
+            newServices.forEach { database.services().upsert(it.toEntity(sortOrder = 100)) }
+            val stamped = trips.map { it.copy(updatedAt = clock()).toEntity() }
+            database.trips().upsertAll(stamped)
+            WriteOutcome.Saved(
+                if (trips.size == 1) "1 trip saved." else "${trips.size} trips saved."
+            )
+        }
     }
 
     /** Finds a service by name, adding it if the driver has not used it before. */
@@ -378,9 +481,13 @@ class LedgerRepository(
     }
 
     suspend fun saveVehicle(vehicle: Vehicle): WriteOutcome = write("vehicle") {
-        if (vehicle.isDefault) database.vehicles().clearDefault()
-        database.vehicles().upsert(vehicle.toEntity())
-        WriteOutcome.Saved("Vehicle saved.")
+        // Clearing the old default and setting the new one is one change, not
+        // two. Half of it would leave no default vehicle at all.
+        database.withTransaction {
+            if (vehicle.isDefault) database.vehicles().clearDefault()
+            database.vehicles().upsert(vehicle.toEntity())
+            WriteOutcome.Saved("Vehicle saved.")
+        }
     }
 
     suspend fun saveCostRule(rule: CostRule): WriteOutcome = write("operating cost") {
@@ -395,10 +502,15 @@ class LedgerRepository(
 
     /** Wipes every record. Reached only from a typed confirmation in settings. */
     suspend fun deleteAllRecords(): WriteOutcome = write("records") {
-        database.trips().deleteEverything()
-        database.fuelPurchases().deleteEverything()
-        database.shifts().deleteEverything()
-        WriteOutcome.Saved("Every trip, fuel purchase and shift has been deleted.")
+        // In one transaction, so the failure message below can honestly say
+        // nothing was changed. Three separate deletes could remove the trips
+        // and then fail, leaving fuel purchases behind with nothing to match.
+        database.withTransaction {
+            database.trips().deleteEverything()
+            database.fuelPurchases().deleteEverything()
+            database.shifts().deleteEverything()
+            WriteOutcome.Saved("Every trip, fuel purchase and shift has been deleted.")
+        }
     }
 
     /**
@@ -413,6 +525,12 @@ class LedgerRepository(
         block: () -> WriteOutcome,
     ): WriteOutcome = try {
         block()
+    } catch (cancelled: CancellationException) {
+        // Leaving the screen mid-write is not a storage failure. Cancellation
+        // arrives as an IllegalStateException, so it is a RuntimeException and
+        // the last catch below would report "could not be saved" for it and
+        // swallow the cancellation at the same time.
+        throw cancelled
     } catch (invalid: IllegalArgumentException) {
         WriteOutcome.Refused(invalid.message ?: "That $kind could not be saved.")
     } catch (failure: StorageFailure) {

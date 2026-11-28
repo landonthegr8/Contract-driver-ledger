@@ -106,6 +106,9 @@ interface ShiftDao {
     @Query("SELECT * FROM shifts WHERE ended_at IS NULL AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 1")
     suspend fun openShift(): ShiftEntity?
 
+    @Query("SELECT * FROM shifts WHERE id = :id")
+    suspend fun byId(id: String): ShiftEntity?
+
     @Query("SELECT * FROM shifts")
     suspend fun all(): List<ShiftEntity>
 
@@ -117,6 +120,15 @@ interface ShiftDao {
 
     @Query("UPDATE shifts SET deleted_at = :deletedAt, updated_at = :deletedAt WHERE id = :id")
     suspend fun markDeleted(id: String, deletedAt: Long)
+
+    // Shifts had markDeleted but no restore and no purge, which made the soft
+    // delete above a one-way door: the row survived but nothing in the app
+    // could bring it back. Trips and fuel purchases always had both.
+    @Query("UPDATE shifts SET deleted_at = NULL, updated_at = :updatedAt WHERE id = :id")
+    suspend fun restore(id: String, updatedAt: Long)
+
+    @Query("DELETE FROM shifts WHERE id = :id")
+    suspend fun purge(id: String)
 
     @Query("DELETE FROM shifts")
     suspend fun deleteEverything()

@@ -414,7 +414,14 @@ internal suspend fun report(host: SnackbarHostState, outcome: WriteOutcome) {
                     withDismissAction = true,
                 )
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                    undo()
+                    // An undo can fail too, so it reports like any other write.
+                    // Showing nothing would leave the driver believing their
+                    // record came back when it did not.
+                    when (val undone = undo()) {
+                        is WriteOutcome.Saved -> host.showSnackbar(undone.message)
+                        is WriteOutcome.Refused -> host.showSnackbar(undone.message)
+                        is WriteOutcome.Failed -> host.showSnackbar(undone.message)
+                    }
                 }
             }
         }

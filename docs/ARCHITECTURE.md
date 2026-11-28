@@ -205,7 +205,7 @@ Decisions are centralised in `app/ui/Components.kt` rather than repeated:
 | --- | --- | --- |
 | `core/src/test` | 201 tests: arithmetic, rounding, allocation, fuel method, aggregation, CSV, the spreadsheet writer, failure paths | **yes** |
 | `core/.../AppFacingApiTest.kt` | calls every `core` API the app module uses, with the same argument types | **yes** |
-| `app/src/test` | mapper round trips, damaged rows, the permission policy | no |
+| `app/src/test` | mapper round trips, damaged rows, the permission policy, and writes against a real in-memory database: undo for trips and shifts, undo refused after a purge, the import's service naming | no |
 | `app/src/androidTest` | Room persistence, undo, export to real storage, Compose UI | no — needs a device |
 
 `AppFacingApiTest` exists because of the gap described at the top of

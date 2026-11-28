@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -190,9 +191,12 @@ private fun CostRuleDialog(
     onDismiss: () -> Unit,
     onSave: (CostRule) -> Unit,
 ) {
-    var label by remember { mutableStateOf(existing?.label ?: "") }
-    var basis by remember { mutableStateOf(existing?.basis ?: CostBasis.PER_MILE) }
-    var amount by remember {
+    // rememberSaveable, not remember: turning the phone while typing an
+    // operating cost used to lose what had been typed. The trip and fuel
+    // forms already did this; this dialog did not.
+    var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
+    var basis by rememberSaveable { mutableStateOf(existing?.basis ?: CostBasis.PER_MILE) }
+    var amount by rememberSaveable {
         mutableStateOf(
             when (existing?.basis) {
                 CostBasis.PER_MILE -> existing.perMile?.toBigDecimal(4)?.toPlainString()
@@ -203,8 +207,8 @@ private fun CostRuleDialog(
             } ?: ""
         )
     }
-    var period by remember { mutableStateOf(existing?.period ?: CostPeriod.MONTH) }
-    var allocation by remember {
+    var period by rememberSaveable { mutableStateOf(existing?.period ?: CostPeriod.MONTH) }
+    var allocation by rememberSaveable {
         mutableStateOf(existing?.allocation ?: FixedCostAllocation.BY_MILES)
     }
 
