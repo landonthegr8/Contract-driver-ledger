@@ -298,14 +298,19 @@ jobs:
         if: always()
         run: |
           set -eu
-          # Room writes the schema JSON during the build. It belongs in the
-          # repository, because a change to the database is reviewable only
-          # against the shape it had before -- and because a migration test
-          # cannot be written without it.
+          # Room writes the schema JSON when KSP actually processes the
+          # database class -- which is to say, when the database has changed.
+          # A build where KSP was up to date writes nothing, and that is
+          # correct rather than broken, which is why this step reports and no
+          # longer fails. Run 30 failed here on a build with no schema change;
+          # run 32, which moved to schema 3, produced the file.
           #
-          # It is printed as well as uploaded: an artifact needs downloading,
-          # and the whole point is that the next person to touch the schema can
-          # read what the build produced without leaving the log.
+          # Nothing in this project depends on the file. MigrationTest does not
+          # use MigrationTestHelper and so does not need the exported JSON: it
+          # reconstructs each earlier version by deleting that version's
+          # additions from Room's own generated DDL, which also lets it test
+          # migrating across several versions at once. The JSON is printed and
+          # uploaded for anyone who wants to read the shape; it is not a gate.
           if [ -d app/schemas ]; then
             find app/schemas -name '*.json' | sort | while read -r file; do
               echo "--- $file ---"
@@ -324,24 +329,9 @@ jobs:
             # used to be reading a thousand lines of build log.
             # Room says why, in the build log, and guessing at this cost a run
             # already. Two lines of grep beat an afternoon of hypotheses.
-            echo "--- anything the build said about schemas ---"
-            if [ -f /tmp/assemble.log ]; then
-              # head swallows grep's exit code, so test the text, not the status.
-              said=$(grep -inE "schema|room\.|exportSchema|ksp" /tmp/assemble.log | head -40 || true)
-              if [ -n "$said" ]; then
-                echo "$said"
-              else
-                echo "  (the build said nothing about schemas at all)"
-              fi
-            else
-              echo "  (no assemble log to read)"
-            fi
-            echo "--- what the build did write under app/ ---"
-            find app -maxdepth 2 -name 'schemas*' -o -maxdepth 2 -name '*.json' \
-              | head -20 || true
-            echo "::error::No app/schemas was produced. Room's schemaLocation is set in"\
-              " app/build.gradle.kts; if that is still right then the KSP task did not run."
-            exit 1
+            echo "No app/schemas from this build, which is expected when the database"
+            echo "did not change: KSP writes the schema only when it processes the"
+            echo "database class, and Gradle skips it when nothing it depends on moved."
           fi
 
       - name: Upload the lint and test reports

@@ -10,38 +10,68 @@ the failures that actually happen and what to do about each.
 
 This matters more than anything else on this page, so it is at the top.
 
+Last updated 29 Nov 2026, after CI run 32.
+
 | Part | Status |
 | --- | --- |
-| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 201 tests, all passing, on Kotlin 2.4.21 and Gradle 8.14.8. |
+| The calculation core (`core/`) — all money, mileage, profit and spreadsheet code | **Built and tested.** 252 tests, all passing, on Kotlin 2.4.21 and Gradle 8.14.8. |
 | The exported spreadsheet | **Produced and verified**, including being read back by openpyxl, an unrelated library. |
-| The Android app (`app/`) — screens, database, export plumbing | **Written but never compiled.** See below. |
-| An installable `.apk` | **Never produced.** |
+| The Android app (`app/`) — screens, database, export plumbing | **Built, and its unit tests pass**, on every push, in GitHub Actions. |
+| An installable `.apk` | **Produced and published** for sideloading, by the "Build for my phone" workflow. See section 0. |
+| The database migrations | **Exercised against real SQLite files** in `app/src/test/.../MigrationTest.kt`, from every version the app has written. |
+| Anything needing a device or emulator | **Never run.** See below. |
 
-The Android half needs the Android SDK and the Android Gradle plugin, both of
-which are served from `dl.google.com`. The environment this repository was
-authored in could not reach that host, so the `app/` module has never been
-compiled, no APK has ever been built, and the instrumented tests have never
-run.
+This section used to say the Android half had never been compiled. That was true
+until 28 Nov 2026 and is not true now: the `app/` module is assembled, its unit
+tests are run under Robolectric, and Android lint is run, on every push. The
+APK is published to a prerelease by the "Build for my phone" workflow, where a
+phone's own browser can install it directly.
 
-Everything about the Android module — its dependency versions, its plugin
-configuration, its API usage — was taken from official documentation on
-2026-11-27 rather than from a successful build. The version catalogue
-(`gradle/libs.versions.toml`) records, line by line, which versions were
-verified by building, which were verified to exist, and which came only from
-documentation.
+**What is still unverified, and it is a real gap.** Everything in
+`app/src/androidTest/` needs a device or an emulator, and CI has neither. So the
+instrumented tests have never run. Nor has any screen ever been *looked at*:
+the layouts, the touch targets, the dialogs and the back behaviour are all
+compiled and lint-clean, which is a weaker claim than working. GPS measurement
+in particular can only be judged by driving with it.
 
-**So the first time you run the Android build is the first time it has ever
-been run.** Expect to fix something. The troubleshooting section covers the
-failures that are most likely, and the `:core` tests will keep passing
-regardless, so you can always tell a toolchain problem from a logic one.
+Two things were built specially to narrow the gap that remains:
 
-One check was built specially to narrow this gap:
-`core/src/test/kotlin/com/driverledger/core/AppFacingApiTest.kt` calls every
-single `core` function, property and overload that the app module uses, with
-the same argument types. It compiles and passes. So the boundary between the
-two modules is verified even though the app itself is not.
+- `core/src/test/kotlin/com/driverledger/core/AppFacingApiTest.kt` calls every
+  single `core` function, property and overload the app module uses, with the
+  same argument types, so the boundary between the two modules is checked by
+  the module that can be tested anywhere.
+- `app/src/test/kotlin/com/driverledger/MigrationTest.kt` reconstructs each
+  earlier database version on disk and lets Room migrate it, so an upgrade is
+  tested without a device — which matters more than anything else here, because
+  a bad migration is the one fault that destroys records rather than merely
+  misreporting them.
 
 ---
+
+
+### Room writes `app/schemas` only when the database changed
+
+`exportSchema = true` and `room.schemaLocation` are both set, and most builds
+still produce no `app/schemas` directory at all. That is not a misconfiguration.
+KSP writes the schema JSON when it actually processes the database class, and
+Gradle skips the KSP task when nothing it depends on has moved — so a build that
+did not touch the database writes nothing. CI run 30, which changed no entities,
+produced none; run 32, which moved to schema 3, produced the file.
+
+A CI step that *failed* when the directory was absent therefore failed on
+perfectly good builds. It now reports instead.
+
+Nothing in this project depends on the exported JSON. `MigrationTest` does not
+use `MigrationTestHelper`, so it needs no schema for version 1 — which is
+fortunate, because that file was never committed and version 1 is gone. Instead
+it asks Room to create the current schema, deletes each later version's own
+additions from Room's generated DDL, winds `user_version` back, and lets Room
+migrate. That also lets it migrate across several versions in one go, which
+`MigrationTestHelper` does not do for you.
+
+If you want the JSON — to read the shape, or to diff a change — it is printed in
+the "The exported database schema" step and uploaded in the `android-reports`
+artifact of any run whose build touched the database.
 
 ## 0. No computer? Build it on GitHub instead
 
@@ -376,7 +406,7 @@ file. Two exports that differ mean your records changed.
 ## 9. Running the checks
 
 ```bash
-./gradlew :core:test                      # the money arithmetic. 201 tests.
+./gradlew :core:test                      # the money arithmetic. 252 tests.
 ./gradlew :core:exportDemo                # regenerate the sample spreadsheet
 python3 -m pip install openpyxl
 python3 tools/verify_export.py samples/contract-driver-ledger-sample-export.xlsx

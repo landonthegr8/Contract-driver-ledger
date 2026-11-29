@@ -203,13 +203,16 @@ Decisions are centralised in `app/ui/Components.kt` rather than repeated:
 
 | Where | What | Runs without an Android SDK |
 | --- | --- | --- |
-| `core/src/test` | 201 tests: arithmetic, rounding, allocation, fuel method, aggregation, CSV, the spreadsheet writer, failure paths | **yes** |
+| `core/src/test` | 252 tests: arithmetic, rounding, allocation, fuel method and its plausibility checks, aggregation, CSV, the spreadsheet writer, GPS distance, shop-and-deliver, failure paths | **yes** |
 | `core/.../AppFacingApiTest.kt` | calls every `core` API the app module uses, with the same argument types | **yes** |
-| `app/src/test` | mapper round trips, damaged rows, the permission policy, and writes against a real in-memory database: undo for trips and shifts, undo refused after a purge, the import's service naming | no |
+| `app/src/test` | mapper round trips, damaged rows, the permission policy, and writes against a real database: undo for trips and shifts, undo refused after a purge, the import's service naming, platform and vehicle rules, measured drives, and every schema migration the app has ever shipped | no — needs the Android SDK, and runs in CI on every push |
 | `app/src/androidTest` | Room persistence, undo, export to real storage, Compose UI | no — needs a device |
 
-`AppFacingApiTest` exists because of the gap described at the top of
-[SETUP.md](SETUP.md): the Android module has never been compiled. That test
-makes the boundary between the two modules a compile-checked contract, so a
-signature change in `core` fails on any machine instead of waiting to fail in
-an Android build nobody ran.
+`AppFacingApiTest` exists because the Android module cannot be compiled in
+every environment the `core` module can — it needs the Android SDK, served from
+a host some networks do not allow. The test makes the boundary between the two
+modules a compile-checked contract, so a signature change in `core` fails on
+any machine instead of waiting to fail in an Android build that cannot be run
+there. The Android module itself *is* built and unit-tested now, on every push,
+in GitHub Actions; what still has no coverage anywhere is `app/src/androidTest`,
+which needs a device.

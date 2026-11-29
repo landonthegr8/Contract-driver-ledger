@@ -195,11 +195,16 @@ distribution's own SHA-256.
 
 Stated plainly, because a security page that only lists strengths is not useful:
 
-- **The Android app has never been compiled.** Everything above about the
-  manifest, the backup rules and the permission tests is written and reviewed
-  but has not been exercised by a build. The permission checks exist precisely
-  because that verification is still owed. See the top of
-  [SETUP.md](SETUP.md).
+- **No screen has ever been looked at.** The app is built, its unit tests run
+  and Android lint runs on every push, and the permission claims above are
+  checked against the *merged manifest and the built APK* in CI rather than
+  against the source. What has never run is anything in `app/src/androidTest`,
+  which needs a device — and nobody has yet watched a human use any of it. A
+  compiled, lint-clean screen is a weaker claim than a working one.
+- **GPS measurement has not been validated against a real drive.** The
+  arithmetic is tested against distances computed independently, and the
+  filtering is deliberately biased to under-count, but whether it reads close
+  to a dashboard odometer can only be found out by driving with it.
 - **The database is not encrypted at rest.** It relies on Android's app
   sandbox and on whole-device encryption, which is on by default on modern
   Android. A rooted phone, or a device backup taken by someone with physical
