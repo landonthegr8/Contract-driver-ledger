@@ -357,6 +357,41 @@ fun DecimalField(
     )
 }
 
+/**
+ * A field for a count: a whole number of things, never a fraction.
+ *
+ * A separate component from [DecimalField] because the keypad it asks for has
+ * no decimal point on it, and because "3.5 items" is not a thing that can be
+ * true. Validation still runs on what arrives, since a hardware keyboard or a
+ * paste can put anything here.
+ */
+@Composable
+fun WholeNumberField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    problem: String? = null,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        isError = problem != null,
+        supportingText = when {
+            problem != null -> ({ Text(problem, color = MaterialTheme.colorScheme.error) })
+            supporting != null -> ({ Text(supporting) })
+            else -> null
+        },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+        ),
+    )
+}
+
 /** A plain text field, for names and notes. */
 @Composable
 fun PlainField(

@@ -241,6 +241,17 @@ interface DriveRecordingDao {
     @Query("DELETE FROM drive_recordings WHERE id = :id")
     suspend fun purge(id: String)
 
+    /**
+     * Forgets any earlier recording of one leg of one trip.
+     *
+     * Re-recording a leg replaces its note rather than adding a second one: a
+     * driver who stops a recording too early and does it again has one drive,
+     * not two, and the figure kept on the trip can only have come from one of
+     * them.
+     */
+    @Query("DELETE FROM drive_recordings WHERE trip_id = :tripId AND leg = :leg")
+    suspend fun clearLeg(tripId: String, leg: String)
+
     @Query("DELETE FROM drive_recordings")
     suspend fun deleteEverything()
 }

@@ -294,6 +294,27 @@ jobs:
             echo "Android Gradle plugin and the SDK platform allow it."
           fi
 
+      - name: The exported database schema
+        if: always()
+        run: |
+          set -eu
+          # Room writes the schema JSON during the build. It belongs in the
+          # repository, because a change to the database is reviewable only
+          # against the shape it had before -- and because a migration test
+          # cannot be written without it.
+          #
+          # It is printed as well as uploaded: an artifact needs downloading,
+          # and the whole point is that the next person to touch the schema can
+          # read what the build produced without leaving the log.
+          if [ -d app/schemas ]; then
+            find app/schemas -name '*.json' | sort | while read -r file; do
+              echo "--- $file ---"
+              cat "$file"
+            done
+          else
+            echo "No app/schemas directory was produced by this build."
+          fi
+
       - name: Upload the lint and test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -301,4 +322,5 @@ jobs:
           name: android-reports
           path: |
             app/build/reports
+            app/schemas
           if-no-files-found: ignore

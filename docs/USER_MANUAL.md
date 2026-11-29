@@ -81,6 +81,27 @@ costs nothing, but it still counts towards your acceptance rate.
 - **Bonus or promotion** — peak pay, challenges, and the rest.
 - **When you finished** — gives the app your real hourly rate.
 
+**If you shopped for it** appears for trips you took, and is for the orders
+where you go in and shop the list yourself — the ones DoorDash and Spark send
+down the same queue as an ordinary delivery, paying one figure for both halves
+of the work.
+
+- **When you walked into the store** — leave blank for an ordinary delivery.
+- **When you left the store** — leave this blank and the shopping is counted to
+  the end of the trip.
+- **Items on the list** — how many things you had to find.
+
+Fill the first one in and the time in the store counts as working time. That is
+the whole point of it. A shop order measured only from the moment you walked out
+of the store looks like a fourteen-minute job, and a $24 order over fourteen
+minutes reads as a hundred dollars an hour. It was not; it was three quarters of
+an hour, and the app will say so.
+
+The item count is what tells a forty-item order for twenty dollars apart from a
+four-item order for twenty dollars. Nothing else you record would.
+
+Time in the store shows up as you type, along with the seconds per item.
+
 **The driving** is its own section, with three boxes:
 
 - **Miles driving to the pickup** — from wherever you were to the store.
@@ -93,6 +114,46 @@ you type so you can see the real total.
 
 **Count each mile once.** If the drive away doubles as the drive to your next
 pickup, put it on one trip or the other, not both.
+
+### Letting the phone measure a drive
+
+Under the mileage boxes is **Record this drive**. Pick which drive it is — to
+the pickup, to the customer, or away afterwards — start it when you pull away,
+and stop it when you arrive. The app suggests whichever box is still empty,
+which is usually the drive you are about to do, and you can change it.
+
+The first time you use it, Android will ask for permission to read your location
+and to show a notification. Both are needed:
+
+- **Location**, because that is what measures the distance.
+- **Notifications**, because a notice stays on screen the whole time a recording
+  is running. The app will not record without one. Reading your location with
+  nothing on screen to say so is not something this app is willing to do, so if
+  you refuse notifications it refuses to record, and tells you why.
+
+While it runs, the notification shows the miles so far. You can leave the app,
+open Maps, drive, and come back to a running measurement — it keeps going.
+
+**It measures a little short rather than a little long.** A phone's reported
+position wanders when it is sitting still, and counting that wander would
+inflate your mileage and so inflate your deduction. Anything that looks like
+noise is thrown away instead. Cutting a curved road into straight lines
+under-reads as well. You will not get a figure here larger than the truth.
+
+When you stop, the app shows what it measured, how many positions it used, how
+many it threw away, and how long it took. If too few came through — a parking
+garage, a bad window of sky — it says the measurement is not worth trusting and
+tells you to check it against your dashboard. Keep it or throw it away; keeping
+it puts the number in the box, where you can still change it.
+
+The app remembers that a figure was measured rather than typed, and says so in
+your spreadsheet. If you record a drive twice, the second one replaces the
+first: one drive, one number.
+
+**Nowhere you have been is saved.** There is no place in the app's records to
+put a location, and there never will be. It keeps the distance, not the route.
+Nothing is sent anywhere — the app has no permission to use the internet at
+all.
 
 **Leave anything you do not know.** A blank field stays unknown; it does not
 become a zero. Trips with gaps show up under "Needs filling in" so you can

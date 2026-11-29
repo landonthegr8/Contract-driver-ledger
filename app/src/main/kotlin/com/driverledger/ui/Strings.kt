@@ -103,6 +103,56 @@ object Strings {
     const val UNPAID_HELP =
         "The drive to the pickup plus the drive away, as a share of everything you " +
             "drove. Platforms pay for none of it."
+    // --- shop and deliver ---
+    const val SHOPPING_SECTION = "If you shopped for it"
+    const val SHOPPING_HELP =
+        "Some DoorDash and Spark orders are not just a delivery: you go in and shop " +
+            "the list first, and the offer pays one figure for both halves of the " +
+            "work. Fill this in and the time in the store counts as working time.\n\n" +
+            "Leave it all blank for an ordinary delivery. Nothing here changes what " +
+            "the trip paid — it changes how long the job really took, which is what " +
+            "makes a shop order comparable to any other.\n\n" +
+            "The item count is what tells a forty-item order for twenty dollars apart " +
+            "from a four-item order for twenty dollars. Nothing else in these records " +
+            "would."
+    const val FIELD_SHOPPING_STARTED_AT = "When you walked into the store"
+    const val FIELD_LEFT_STORE_AT = "When you left the store"
+    const val FIELD_ITEM_COUNT = "Items on the list"
+    const val SHOPPING_STARTED_HINT = "Leave blank if this was just a delivery"
+    const val LEFT_STORE_HINT = "Leave blank and the shopping is counted to the end of the trip"
+    const val ITEM_COUNT_HINT = "How many items you had to find"
+    const val SHOPPING_TIME = "Time in the store"
+    const val SHOPPING_PER_ITEM = "Seconds an item"
+
+    // --- recording a drive ---
+    const val RECORD_DRIVE = "Record this drive"
+    const val RECORD_DRIVE_HELP =
+        "Your phone measures the distance while you drive, so you do not have to " +
+            "read it off the dashboard afterwards.\n\n" +
+            "Start it when you pull away and stop it when you arrive. A notice stays " +
+            "on screen the whole time it is running, so it can never be measuring " +
+            "without you knowing.\n\n" +
+            "It measures a little short rather than a little long. A phone's position " +
+            "jumps about when it is sitting still, and counting those jumps would " +
+            "inflate your mileage and your deduction, so anything that looks like " +
+            "noise is thrown away instead. The figure is yours to accept or change.\n\n" +
+            "Nowhere you have been is saved. The app keeps the distance, not the route."
+    const val RECORD_WHICH_LEG = "Which drive is this?"
+    const val LEG_PICKUP = "To the pickup"
+    const val LEG_DELIVERY = "To the customer"
+    const val LEG_RETURN = "Away afterwards"
+    const val RECORDING_NOW = "Recording"
+    const val RECORDING_WAITING = "Waiting for a GPS signal"
+    const val STOP_RECORDING = "Stop and use this"
+    const val MEASURED_TITLE = "Measured drive"
+    const val MEASURED_DOUBTFUL =
+        "This measurement is not worth trusting. Too few positions came through, or " +
+            "too many had to be thrown away. Check it against your dashboard before " +
+            "you keep it."
+    const val USE_THIS_FIGURE = "Put it in"
+    const val DISCARD_FIGURE = "Throw it away"
+    const val MEASURED_BADGE = "Measured"
+
     const val FIELD_VEHICLE = "Vehicle"
     const val FIELD_NOTES = "Note to yourself"
     const val FIELD_OFFERED_AT = "When the offer came in"

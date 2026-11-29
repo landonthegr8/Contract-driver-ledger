@@ -35,18 +35,22 @@ import com.driverledger.core.model.DeliveryService
 import com.driverledger.core.model.Ids
 import com.driverledger.core.model.Trip
 import com.driverledger.core.model.TripStatus
+import com.driverledger.core.model.TripTimes
 import com.driverledger.core.model.Vehicle
 import com.driverledger.core.money.Miles
 import com.driverledger.core.money.Money
 import com.driverledger.data.LedgerRepository
+import com.driverledger.track.DriveLeg
 import com.driverledger.ui.ConfirmDialog
 import com.driverledger.ui.DecimalField
 import com.driverledger.ui.Format
 import com.driverledger.ui.PickerField
 import com.driverledger.ui.PlainField
 import com.driverledger.ui.SectionCard
+import com.driverledger.ui.WholeNumberField
 import com.driverledger.ui.Strings
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -85,6 +89,9 @@ fun TripEditScreen(
     var status by rememberSaveable { mutableStateOf(TripStatus.COMPLETED) }
     var offeredAtText by rememberSaveable { mutableStateOf("") }
     var completedAtText by rememberSaveable { mutableStateOf("") }
+    var shoppingStartedAtText by rememberSaveable { mutableStateOf("") }
+    var leftStoreAtText by rememberSaveable { mutableStateOf("") }
+    var itemCountText by rememberSaveable { mutableStateOf("") }
     var offeredPay by rememberSaveable { mutableStateOf("") }
     var offeredMiles by rememberSaveable { mutableStateOf("") }
     var basePay by rememberSaveable { mutableStateOf("") }
@@ -95,6 +102,13 @@ fun TripEditScreen(
     var returnMiles by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var dirty by rememberSaveable { mutableStateOf(false) }
+
+    // The id this form is editing, settled before anything is saved.
+    //
+    // A drive can be recorded and attached to the trip while the form is still
+    // open and unsaved, and that note has to name the trip it belongs to. So
+    // the id is minted when the form opens rather than when Save is pressed.
+    val workingTripId = rememberSaveable(tripId) { tripId ?: Ids.newId() }
 
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -113,6 +127,16 @@ fun TripEditScreen(
                 status = trip.status
                 offeredAtText = Format.dateField(trip.offeredAt, zone)
                 completedAtText = Format.dateField(trip.completedAt, zone)
+                shoppingStartedAtText = Format.dateField(trip.shoppingStartedAt, zone)
+                // Only shown as "left the store" when there was shopping. On an
+                // ordinary delivery startedAt is not a time the driver typed and
+                // showing it would invite them to treat it as one.
+                leftStoreAtText = if (trip.shoppingStartedAt != null) {
+                    Format.dateField(trip.startedAt, zone)
+                } else {
+                    ""
+                }
+                itemCountText = trip.itemCount?.toString() ?: ""
                 offeredPay = trip.offeredPay.takeIf { !it.isZero }?.toPlainString() ?: ""
                 offeredMiles = trip.offeredMiles?.toBigDecimal()?.stripTrailingZeros()
                     ?.toPlainString() ?: ""
@@ -157,10 +181,46 @@ fun TripEditScreen(
             "Use the shape 2026-11-27 18:40"
         else -> null
     }
+
+    // The three timestamps, parsed once, so every message below and the save
+    // itself are reading the same values.
+    val offeredAt = Format.parseDateField(offeredAtText, zone)
+    val completedAt = Format.parseDateField(completedAtText, zone)
+    val shoppingStartedAt = Format.parseDateField(shoppingStartedAtText, zone)
+    val leftStoreAt = Format.parseDateField(leftStoreAtText, zone)
+
     val completedAtProblem = when {
         completedAtText.isBlank() -> null
-        Format.parseDateField(completedAtText, zone) == null ->
-            "Use the shape 2026-11-27 18:40"
+        completedAt == null -> "Use the shape 2026-11-27 18:40"
+        // The model refuses a trip that finished before it was accepted. Said
+        // here instead, because a refusal the driver reads while looking at the
+        // field is worth more than one they read after pressing Save.
+        offeredAt != null && completedAt.isBefore(offeredAt) ->
+            "You cannot have finished before the offer came in"
+        shoppingStartedAt != null && completedAt.isBefore(shoppingStartedAt) ->
+            "You cannot have finished before you walked into the store"
+        else -> null
+    }
+    val shoppingStartedAtProblem = when {
+        shoppingStartedAtText.isBlank() -> null
+        shoppingStartedAt == null -> "Use the shape 2026-11-27 18:40"
+        offeredAt != null && shoppingStartedAt.isBefore(offeredAt) ->
+            "You cannot have been in the store before the offer came in"
+        else -> null
+    }
+    val leftStoreAtProblem = when {
+        leftStoreAtText.isBlank() -> null
+        leftStoreAt == null -> "Use the shape 2026-11-27 18:40"
+        shoppingStartedAtText.isBlank() ->
+            "Fill in when you walked in first, or leave this blank"
+        shoppingStartedAt != null && leftStoreAt.isBefore(shoppingStartedAt) ->
+            "You cannot have left the store before you walked in"
+        else -> null
+    }
+    val itemCountProblem = when {
+        itemCountText.isBlank() -> null
+        itemCountText.trim().toIntOrNull() == null -> "That is not a whole number of items"
+        itemCountText.trim().toInt() < 0 -> "This cannot be less than nothing"
         else -> null
     }
     val serviceProblem = if (serviceId == null) "Choose which platform this was" else null
@@ -169,8 +229,17 @@ fun TripEditScreen(
         offeredPayProblem, basePayProblem, tipsProblem, incentivesProblem,
         offeredMilesProblem, actualMilesProblem, pickupMilesProblem, returnMilesProblem,
         offeredAtProblem, completedAtProblem,
+        shoppingStartedAtProblem, leftStoreAtProblem, itemCountProblem,
         serviceProblem,
     ).all { it == null }
+
+    // Which drive the record button offers to measure: the first leg with
+    // nothing in it, which is almost always the one about to be driven.
+    val suggestedLeg = when {
+        pickupMiles.isBlank() -> DriveLeg.PICKUP
+        actualMiles.isBlank() -> DriveLeg.DELIVERY
+        else -> DriveLeg.RETURN
+    }
 
     fun leave() {
         if (dirty) confirmDiscard = true else onDone()
@@ -261,6 +330,57 @@ fun TripEditScreen(
 
             if (status.countsInEarnings) {
                 SectionCard(
+                    title = Strings.SHOPPING_SECTION,
+                    help = Strings.SHOPPING_HELP,
+                ) {
+                    PlainField(
+                        label = Strings.FIELD_SHOPPING_STARTED_AT,
+                        value = shoppingStartedAtText,
+                        onValueChange = { shoppingStartedAtText = it; markDirty() },
+                        problem = shoppingStartedAtProblem,
+                        supporting = Strings.SHOPPING_STARTED_HINT,
+                    )
+                    PlainField(
+                        label = Strings.FIELD_LEFT_STORE_AT,
+                        value = leftStoreAtText,
+                        onValueChange = { leftStoreAtText = it; markDirty() },
+                        problem = leftStoreAtProblem,
+                        supporting = Strings.LEFT_STORE_HINT,
+                    )
+                    WholeNumberField(
+                        label = Strings.FIELD_ITEM_COUNT,
+                        value = itemCountText,
+                        onValueChange = { itemCountText = it; markDirty() },
+                        problem = itemCountProblem,
+                        supporting = Strings.ITEM_COUNT_HINT,
+                    )
+
+                    // The time in the store, while it is being typed. The whole
+                    // reason these fields exist is that this figure is usually a
+                    // surprise, and it is no use to anybody on a report later.
+                    val shoppingEnd = leftStoreAt ?: completedAt
+                    if (shoppingStartedAt != null && shoppingEnd != null &&
+                        !shoppingEnd.isBefore(shoppingStartedAt)
+                    ) {
+                        val shopping = Duration.between(shoppingStartedAt, shoppingEnd)
+                        com.driverledger.ui.KeyValueRow(
+                            label = Strings.SHOPPING_TIME,
+                            value = Format.duration(shopping),
+                            emphasise = true,
+                        )
+                        val items = itemCountText.trim().toIntOrNull() ?: 0
+                        if (items > 0) {
+                            com.driverledger.ui.KeyValueRow(
+                                label = Strings.SHOPPING_PER_ITEM,
+                                value = (shopping.seconds / items).toString(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (status.countsInEarnings) {
+                SectionCard(
                     title = "What it really paid",
                     help = "Leave anything you do not know yet. The app will tell you " +
                         "which trips still need filling in rather than treating a blank " +
@@ -344,6 +464,28 @@ fun TripEditScreen(
                 }
             }
 
+            if (status.countsInEarnings) {
+                DriveRecordingPanel(
+                    tripId = workingTripId,
+                    shiftId = existing?.shiftId ?: shiftId,
+                    suggestedLeg = suggestedLeg,
+                    repository = repository,
+                    snackbarHostState = snackbarHostState,
+                    onMeasured = { leg, miles ->
+                        val text = Format.milesPlain(miles)
+                        when (leg) {
+                            DriveLeg.PICKUP -> pickupMiles = text
+                            DriveLeg.DELIVERY -> actualMiles = text
+                            DriveLeg.RETURN -> returnMiles = text
+                            // Not offered on this screen: the drive home
+                            // belongs to the shift, not to one trip.
+                            DriveLeg.HOME -> Unit
+                        }
+                        markDirty()
+                    },
+                )
+            }
+
             SectionCard(title = "Anything else") {
                 PickerField(
                     label = Strings.FIELD_VEHICLE,
@@ -364,32 +506,57 @@ fun TripEditScreen(
             Button(
                 onClick = {
                     val service = serviceId ?: return@Button
-                    val offeredAt = Format.parseDateField(offeredAtText, zone) ?: return@Button
-                    val completedAt = Format.parseDateField(completedAtText, zone)
-                    val trip = Trip(
-                        id = existing?.id ?: Ids.newId(),
-                        serviceId = service,
-                        status = status,
-                        offeredAt = offeredAt,
-                        offeredPay = Money.parseOrNull(offeredPay) ?: Money.ZERO,
-                        offeredMiles = Miles.parseOrNull(offeredMiles),
-                        acceptedAt = existing?.acceptedAt
-                            ?: offeredAt.takeIf { status.wasAccepted },
-                        startedAt = existing?.startedAt
-                            ?: offeredAt.takeIf { status.wasAccepted },
-                        completedAt = completedAt,
-                        basePay = Money.parseOrNull(basePay),
-                        tips = Money.parseOrNull(tips),
-                        incentives = Money.parseOrNull(incentives),
-                        actualMiles = Miles.parseOrNull(actualMiles),
-                        pickupMiles = Miles.parseOrNull(pickupMiles),
-                        returnMiles = Miles.parseOrNull(returnMiles),
-                        vehicleId = vehicleId,
-                        shiftId = existing?.shiftId ?: shiftId,
-                        notes = notes.takeIf { it.isNotBlank() },
-                        deletedAt = existing?.deletedAt,
-                        createdAt = existing?.createdAt ?: offeredAt,
+                    val offered = offeredAt ?: return@Button
+                    val acceptedAt = existing?.acceptedAt
+                        ?: offered.takeIf { status.wasAccepted }
+                    // When the delivery leg began. The rule, and the reason
+                    // it is not simply "when the offer arrived", are in
+                    // TripTimes, where they can be tested.
+                    val startedAt = TripTimes.deliveryStart(
+                        offeredAt = offered,
+                        wasAccepted = status.wasAccepted,
+                        existingStartedAt = existing?.startedAt,
+                        leftStoreAt = leftStoreAt,
+                        shoppingStartedAt = shoppingStartedAt,
                     )
+                    val trip = try {
+                        Trip(
+                            id = workingTripId,
+                            serviceId = service,
+                            status = status,
+                            offeredAt = offered,
+                            offeredPay = Money.parseOrNull(offeredPay) ?: Money.ZERO,
+                            offeredMiles = Miles.parseOrNull(offeredMiles),
+                            acceptedAt = acceptedAt,
+                            shoppingStartedAt = shoppingStartedAt,
+                            itemCount = itemCountText.trim().toIntOrNull(),
+                            startedAt = startedAt,
+                            completedAt = completedAt,
+                            basePay = Money.parseOrNull(basePay),
+                            tips = Money.parseOrNull(tips),
+                            incentives = Money.parseOrNull(incentives),
+                            actualMiles = Miles.parseOrNull(actualMiles),
+                            pickupMiles = Miles.parseOrNull(pickupMiles),
+                            returnMiles = Miles.parseOrNull(returnMiles),
+                            vehicleId = vehicleId,
+                            shiftId = existing?.shiftId ?: shiftId,
+                            notes = notes.takeIf { it.isNotBlank() },
+                            deletedAt = existing?.deletedAt,
+                            createdAt = existing?.createdAt ?: offered,
+                        )
+                    } catch (refused: IllegalArgumentException) {
+                        // Every rule the model enforces is also checked above,
+                        // field by field, so this should be unreachable. It is
+                        // here because "should be" is not "is", and the
+                        // alternative to catching it is the form closing itself
+                        // and taking the driver's typing with it.
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                refused.message ?: "That cannot be saved as it is."
+                            )
+                        }
+                        return@Button
+                    }
                     scope.launch {
                         report(snackbarHostState, repository.saveTrip(trip))
                         dirty = false

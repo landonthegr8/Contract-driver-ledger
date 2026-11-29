@@ -13,6 +13,7 @@ import com.driverledger.core.money.Miles
 import com.driverledger.core.store.LedgerSnapshot
 import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
+import com.driverledger.core.track.DriveMeasurement
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -528,6 +529,60 @@ class LedgerRepository(
             WriteOutcome.Saved("Vehicle saved.")
         }
     }
+
+    /**
+     * Writes down where a measured mileage figure came from.
+     *
+     * The figure the driver kept lives on the trip, in the same field it would
+     * have gone in had they typed it, because every calculation in this app
+     * reads that one field and none of them should care how it got there. This
+     * row is the note saying it was measured rather than guessed, and how good
+     * the measurement was. Without it a measured 7.4 and a typed 7.4 would be
+     * indistinguishable afterwards, on screen and in the export.
+     *
+     * No positions are stored. This holds the distance, the counts and the
+     * doubt, and nothing that says where the driver was.
+     *
+     * Re-recording a leg replaces the earlier note rather than adding a second
+     * one, in one transaction, so a leg can never carry two provenances at
+     * once.
+     */
+    suspend fun recordMeasuredDrive(
+        tripId: String?,
+        leg: String,
+        measurement: DriveMeasurement,
+        startedAtMillis: Long,
+        shiftId: String? = null,
+    ): WriteOutcome = write("measured drive") {
+        val stamp = clock().toEpochMilli()
+        val row = DriveRecordingEntity(
+            id = newId(),
+            startedAt = measurement.firstAtMillis ?: startedAtMillis,
+            endedAt = measurement.lastAtMillis ?: stamp,
+            milliMiles = measurement.miles.milliMiles,
+            countedFixes = measurement.countedFixes,
+            discardedFixes = measurement.discardedFixes,
+            doubtful = measurement.isDoubtful,
+            tripId = tripId,
+            leg = leg,
+            shiftId = shiftId,
+            createdAt = stamp,
+        )
+        database.withTransaction {
+            if (tripId != null) database.driveRecordings().clearLeg(tripId, leg)
+            database.driveRecordings().upsert(row)
+            WriteOutcome.Saved("Measured drive saved.")
+        }
+    }
+
+    /**
+     * Which of a trip's legs were measured rather than typed, and what each
+     * measurement said. Keyed by the leg's name.
+     */
+    suspend fun measuredLegs(tripId: String): Map<String, Miles> =
+        database.driveRecordings().forTrip(tripId)
+            .filter { it.leg != null }
+            .associate { it.leg!! to Miles.ofMilliMiles(it.milliMiles) }
 
     suspend fun saveCostRule(rule: CostRule): WriteOutcome = write("operating cost") {
         database.costRules().upsert(rule.toEntity())
