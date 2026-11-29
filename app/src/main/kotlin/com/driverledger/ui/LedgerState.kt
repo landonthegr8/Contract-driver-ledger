@@ -1,6 +1,7 @@
 package com.driverledger.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -85,6 +86,13 @@ fun LedgerContent(
             Button(onClick = { reloadKey++ }) { Text(Strings.TRY_AGAIN) }
         }
 
-        is LoadOutcome.Loaded -> content(current.ledger)
+        // The modifier has to reach the content, and for a long time it did
+        // not: every caller that passed a Scaffold's own padding here had it
+        // silently thrown away the moment the data loaded, so the list drew
+        // underneath the top bar and the first card lost its heading. The two
+        // branches above used it, which is what made it so easy to miss.
+        is LoadOutcome.Loaded -> Box(modifier = modifier.fillMaxSize()) {
+            content(current.ledger)
+        }
     }
 }

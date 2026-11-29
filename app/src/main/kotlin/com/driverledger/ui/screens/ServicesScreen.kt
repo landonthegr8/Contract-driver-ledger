@@ -176,11 +176,14 @@ private fun ServiceDialog(
     onSave: (DeliveryService) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
+    // An empty name is obvious; a red box around it before the driver has
+    // typed anything is the app telling them off for opening a dialog.
+    var nameTouched by rememberSaveable { mutableStateOf(existing != null) }
     var active by rememberSaveable { mutableStateOf(existing?.active ?: true) }
 
     val trimmed = name.trim()
     val problem = when {
-        trimmed.isEmpty() -> Strings.SERVICE_NAME_NEEDED
+        trimmed.isEmpty() -> if (nameTouched) Strings.SERVICE_NAME_NEEDED else null
         trimmed.length > DeliveryService.MAX_NAME_LENGTH ->
             "That is longer than ${DeliveryService.MAX_NAME_LENGTH} characters"
         else -> null
@@ -199,7 +202,7 @@ private fun ServiceDialog(
                 PlainField(
                     label = Strings.SERVICE_NAME,
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it; nameTouched = true },
                     supporting = Strings.SERVICE_NAME_HELP,
                     problem = problem,
                 )
@@ -235,7 +238,7 @@ private fun ServiceDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = problem == null,
+                enabled = trimmed.isNotEmpty() && problem == null,
                 onClick = {
                     val service = existing?.copy(name = trimmed, active = active)
                         ?: DeliveryService(id = Ids.newId(), name = trimmed, active = active)

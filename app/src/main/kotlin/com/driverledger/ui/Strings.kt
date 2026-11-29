@@ -118,6 +118,8 @@ object Strings {
     const val VEHICLE_LABEL_NEEDED = "Give it a name so you can tell them apart"
     const val VEHICLE_FUEL_UNIT = "How you buy fuel"
     const val VEHICLE_STATED_MPG = "Miles per gallon you expect"
+    const val VEHICLE_STATED_MPG_SHORT = "Use the city figure, not highway"
+    const val VEHICLE_TANK_SHORT = "Optional. Only used to catch a mis-typed fill-up"
     const val VEHICLE_STATED_MPG_HELP =
         "The factory figure is a good starting point if you know it — but use the " +
             "city number, not the combined or highway one. Delivery work is city " +
@@ -218,6 +220,7 @@ object Strings {
     const val FIELD_OFFERED_AT = "When the offer came in"
     const val FIELD_COMPLETED_AT = "When you finished"
     const val OPTIONAL_HINT = "Leave blank if you do not know yet"
+    const val STILL_NEEDED = "Still needed:"
     const val SAVE = "Save"
     const val CANCEL = "Cancel"
     const val DELETE = "Delete"

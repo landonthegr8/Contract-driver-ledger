@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -249,6 +251,15 @@ fun FuelEditScreen(
     var receiptTotal by rememberSaveable { mutableStateOf("") }
     var paymentLabel by rememberSaveable { mutableStateOf("") }
     var filledTank by rememberSaveable { mutableStateOf(true) }
+    // Which of the required fields the driver has actually typed in.
+    //
+    // A form you have just opened must not look like one you have already
+    // failed. A blank required field says nothing until you have been in it;
+    // a field with something unreadable in it complains at once, because then
+    // there really is something wrong with what is there.
+    var priceTouched by rememberSaveable { mutableStateOf(false) }
+    var volumeTouched by rememberSaveable { mutableStateOf(false) }
+    var odometerTouched by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf("") }
     var dirty by rememberSaveable { mutableStateOf(false) }
 
@@ -288,22 +299,34 @@ fun FuelEditScreen(
     }
 
     val priceProblem = when {
-        price.isBlank() -> "Needed. What did the pump say?"
+        price.isBlank() -> if (priceTouched) "Needed. What did the pump say?" else null
         MoneyPerGallon.parseOrNull(price) == null -> "That is not a price"
         MoneyPerGallon.parseOrNull(price)?.isPositive != true -> "Must be more than nothing"
         else -> null
     }
     val volumeProblem = when {
-        volume.isBlank() -> "Needed. How much went in?"
+        volume.isBlank() -> if (volumeTouched) "Needed. How much went in?" else null
         Gallons.parseOrNull(volume) == null -> "That is not a quantity"
         Gallons.parseOrNull(volume)?.isPositive != true -> "Must be more than nothing"
         else -> null
     }
     val odometerProblem = when {
-        odometer.isBlank() -> "Needed. This is what makes fuel economy measurable."
+        odometer.isBlank() ->
+            if (odometerTouched) "Needed. This is what makes fuel economy measurable." else null
         Miles.parseOrNull(odometer) == null -> "That is not a number of miles"
         Miles.parseOrNull(odometer)?.isNegative == true -> "Cannot be less than nothing"
         else -> null
+    }
+
+    // What is still missing, named in plain words. A greyed-out Save with no
+    // explanation is its own small cruelty: the driver can see they cannot
+    // save and cannot see why.
+    val stillNeeded = buildList {
+        if (vehicleId == null) add("which vehicle")
+        if (purchasedAtText.isBlank()) add("when")
+        if (price.isBlank()) add("the price on the pump")
+        if (volume.isBlank()) add("how much went in")
+        if (odometer.isBlank()) add("the odometer reading")
     }
     val totalProblem = receiptTotal.problemAsMoney()
     val labelProblem = (PaymentLabel.check(paymentLabel) as? PaymentLabel.Result.Rejected)?.message
@@ -329,7 +352,7 @@ fun FuelEditScreen(
             " down as holding " + Format.volume(tank, car.fuelUnit) + "."
     }
 
-    val canSave = loaded && listOf(
+    val canSave = loaded && stillNeeded.isEmpty() && listOf(
         priceProblem, volumeProblem, odometerProblem, totalProblem,
         labelProblem, purchasedAtProblem, vehicleProblem,
     ).all { it == null }
@@ -383,14 +406,14 @@ fun FuelEditScreen(
                 DecimalField(
                     label = Strings.FIELD_PRICE_PER_UNIT + " ($ a gallon)",
                     value = price,
-                    onValueChange = { price = it; dirty = true },
+                    onValueChange = { price = it; priceTouched = true; dirty = true },
                     problem = priceProblem,
                     supporting = "Tenths of a cent are kept, so 3.459 stays 3.459",
                 )
                 DecimalField(
                     label = Strings.FIELD_VOLUME + " (gallons)",
                     value = volume,
-                    onValueChange = { volume = it; dirty = true },
+                    onValueChange = { volume = it; volumeTouched = true; dirty = true },
                     problem = volumeProblem,
                 )
                 overTankMessage?.let { WarningBanner(messages = listOf(it)) }
@@ -410,7 +433,7 @@ fun FuelEditScreen(
                 DecimalField(
                     label = Strings.FIELD_ODOMETER + " (miles)",
                     value = odometer,
-                    onValueChange = { odometer = it; dirty = true },
+                    onValueChange = { odometer = it; odometerTouched = true; dirty = true },
                     problem = odometerProblem,
                 )
                 Row(
@@ -472,11 +495,19 @@ fun FuelEditScreen(
                     }
                 },
                 enabled = canSave,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 32.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(Strings.SAVE)
+            }
+            if (loaded && stillNeeded.isNotEmpty()) {
+                Text(
+                    text = Strings.STILL_NEEDED + " " + stillNeeded.joinToString(", ") + ".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
+                )
+            } else {
+                Spacer(Modifier.height(32.dp))
             }
         }
     }

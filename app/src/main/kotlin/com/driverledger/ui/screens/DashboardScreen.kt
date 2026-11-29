@@ -1,6 +1,7 @@
 package com.driverledger.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,8 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.collectAsState
 import com.driverledger.core.calc.Aggregator
 import com.driverledger.core.calc.HourlyBasis
@@ -103,8 +102,8 @@ fun DashboardScreen(
                 item {
                     // Scrolls sideways rather than wrapping, so the four
                     // choices stay on one line on a narrow phone.
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         DashboardPeriod.entries.forEach { option ->
@@ -119,15 +118,15 @@ fun DashboardScreen(
 
                 if (ledger.trips.isEmpty()) {
                     item {
+                        // No button here. "Right now" sits a couple of
+                        // inches below with the same "Record an offer" in it,
+                        // and two identical buttons on one screen make a
+                        // driver stop and work out whether they do the same
+                        // thing. The one in the card stays, because it is
+                        // there whether or not anything has been recorded.
                         com.driverledger.ui.EmptyState(
                             title = Strings.NO_RECORDS_YET,
                             body = Strings.NO_RECORDS_BODY,
-                            action = {
-                                Button(onClick = onRecordOffer) {
-                                    Icon(Icons.Filled.Add, contentDescription = null)
-                                    Text(Strings.RECORD_OFFER)
-                                }
-                            },
                         )
                     }
                 } else {

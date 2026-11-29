@@ -1,11 +1,11 @@
 package com.driverledger.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -307,11 +307,15 @@ fun TripEditScreen(
             }
 
             SectionCard(title = Strings.FIELD_STATUS) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                // FlowRow, not a horizontally scrolling Row. A row that
+                // scrolls sideways with nothing to say so hides its last
+                // option completely: on a phone the final chip was simply cut
+                // off at the screen edge, and a choice nobody can see is a
+                // choice nobody has.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(
                         TripStatus.COMPLETED to "Finished",

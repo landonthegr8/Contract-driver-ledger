@@ -392,6 +392,56 @@ fun WholeNumberField(
     )
 }
 
+/**
+ * A field with its long explanation behind a button rather than under it.
+ *
+ * Supporting text is for one short line. An explanation that needs
+ * paragraphs belongs behind the "What's this?" button, where someone who
+ * wants it can get it and everyone else can reach the rest of the form.
+ *
+ * This exists because the vehicle dialog was shipped with four paragraphs of
+ * prose as supporting text under two of its fields, which pushed its switches
+ * off the bottom of a phone screen.
+ */
+@Composable
+fun ExplainedField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    helpTitle: String,
+    helpBody: String,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    problem: String? = null,
+    decimal: Boolean = true,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (decimal) {
+            DecimalField(
+                label = label,
+                value = value,
+                onValueChange = onValueChange,
+                supporting = supporting,
+                problem = problem,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            PlainField(
+                label = label,
+                value = value,
+                onValueChange = onValueChange,
+                supporting = supporting,
+                problem = problem,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HelpButton(title = helpTitle, body = helpBody)
+    }
+}
+
 /** A plain text field, for names and notes. */
 @Composable
 fun PlainField(

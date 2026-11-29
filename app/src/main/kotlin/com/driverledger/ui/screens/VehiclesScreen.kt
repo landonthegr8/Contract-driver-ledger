@@ -46,6 +46,7 @@ import com.driverledger.core.money.Gallons
 import com.driverledger.core.calc.displayMpg
 import com.driverledger.data.LedgerRepository
 import com.driverledger.ui.DecimalField
+import com.driverledger.ui.ExplainedField
 import com.driverledger.ui.Format
 import com.driverledger.ui.KeyValueRow
 import com.driverledger.ui.LedgerContent
@@ -209,6 +210,7 @@ private fun VehicleDialog(
     onSave: (Vehicle) -> Unit,
 ) {
     var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
+    var labelTouched by rememberSaveable { mutableStateOf(existing != null) }
     var unit by rememberSaveable {
         mutableStateOf((existing?.fuelUnit ?: FuelUnit.GALLONS).name)
     }
@@ -227,7 +229,7 @@ private fun VehicleDialog(
 
     val trimmed = label.trim()
     val labelProblem = when {
-        trimmed.isEmpty() -> Strings.VEHICLE_LABEL_NEEDED
+        trimmed.isEmpty() -> if (labelTouched) Strings.VEHICLE_LABEL_NEEDED else null
         trimmed.length > Vehicle.MAX_LABEL_LENGTH ->
             "That is longer than ${Vehicle.MAX_LABEL_LENGTH} characters"
         else -> null
@@ -275,7 +277,7 @@ private fun VehicleDialog(
                 PlainField(
                     label = Strings.VEHICLE_LABEL,
                     value = label,
-                    onValueChange = { label = it },
+                    onValueChange = { label = it; labelTouched = true },
                     supporting = Strings.VEHICLE_LABEL_HELP,
                     problem = labelProblem,
                 )
@@ -294,20 +296,28 @@ private fun VehicleDialog(
                     }
                 }
 
-                DecimalField(
+                // The long explanations live behind the "What's this?"
+                // button, not under the field. Shipped the other way round
+                // once, and four paragraphs of supporting text pushed the
+                // switches below off the bottom of a phone screen.
+                ExplainedField(
                     label = Strings.VEHICLE_STATED_MPG,
                     value = mpgText,
                     onValueChange = { mpgText = it },
-                    supporting = Strings.VEHICLE_STATED_MPG_HELP,
+                    helpTitle = Strings.VEHICLE_STATED_MPG,
+                    helpBody = Strings.VEHICLE_STATED_MPG_HELP,
+                    supporting = Strings.VEHICLE_STATED_MPG_SHORT,
                     problem = mpgProblem,
                 )
 
-                DecimalField(
+                ExplainedField(
                     label = Strings.VEHICLE_TANK_SIZE +
                         " (" + chosenUnit.shortLabel + ")",
                     value = tankText,
                     onValueChange = { tankText = it },
-                    supporting = Strings.VEHICLE_TANK_HELP,
+                    helpTitle = Strings.VEHICLE_TANK_SIZE,
+                    helpBody = Strings.VEHICLE_TANK_HELP,
+                    supporting = Strings.VEHICLE_TANK_SHORT,
                     problem = tankProblem,
                 )
 
@@ -362,7 +372,8 @@ private fun VehicleDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = labelProblem == null && mpgProblem == null && tankProblem == null,
+                enabled = trimmed.isNotEmpty() &&
+                    labelProblem == null && mpgProblem == null && tankProblem == null,
                 onClick = {
                     val vehicle = Vehicle(
                         id = existing?.id ?: Ids.newId(),

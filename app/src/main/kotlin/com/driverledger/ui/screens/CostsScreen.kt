@@ -230,14 +230,21 @@ private fun CostRuleDialog(
             } ?: ""
         )
     }
+    // Whether the driver has been in each required field yet. A dialog that
+    // opens already outlined in red is scolding somebody for opening it.
+    var labelTouched by rememberSaveable { mutableStateOf(existing != null) }
+    var amountTouched by rememberSaveable { mutableStateOf(existing != null) }
     var period by rememberSaveable { mutableStateOf(existing?.period ?: CostPeriod.MONTH) }
     var allocation by rememberSaveable {
         mutableStateOf(existing?.allocation ?: FixedCostAllocation.BY_MILES)
     }
 
-    val labelProblem = if (label.isBlank()) "Give it a name you will recognise" else null
+    val labelProblem = when {
+        label.isBlank() -> if (labelTouched) "Give it a name you will recognise" else null
+        else -> null
+    }
     val amountProblem = when {
-        amount.isBlank() -> "Needed"
+        amount.isBlank() -> if (amountTouched) "Needed" else null
         Money.parseOrNull(amount) == null -> "That is not a number"
         Money.parseOrNull(amount)?.isNegative == true -> "Cannot be less than nothing"
         else -> null
@@ -251,7 +258,7 @@ private fun CostRuleDialog(
                 PlainField(
                     label = "Name",
                     value = label,
-                    onValueChange = { label = it },
+                    onValueChange = { label = it; labelTouched = true },
                     problem = labelProblem,
                 )
                 Text("How it is charged", style = MaterialTheme.typography.labelLarge)
@@ -266,7 +273,7 @@ private fun CostRuleDialog(
                 DecimalField(
                     label = amountLabelFor(basis),
                     value = amount,
-                    onValueChange = { amount = it },
+                    onValueChange = { amount = it; amountTouched = true },
                     problem = amountProblem,
                 )
                 if (basis == CostBasis.FIXED_PER_PERIOD) {
@@ -294,7 +301,8 @@ private fun CostRuleDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = labelProblem == null && amountProblem == null,
+                enabled = label.isNotBlank() && amount.isNotBlank() &&
+                    labelProblem == null && amountProblem == null,
                 onClick = {
                     val value = Money.parseOrNull(amount) ?: return@TextButton
                     val id = existing?.id ?: Ids.newId()
