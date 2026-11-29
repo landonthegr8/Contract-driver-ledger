@@ -322,6 +322,23 @@ jobs:
             # Loud, not quiet. Whether this file exists decides whether a
             # migration test can ever be written, and the only way to find out
             # used to be reading a thousand lines of build log.
+            # Room says why, in the build log, and guessing at this cost a run
+            # already. Two lines of grep beat an afternoon of hypotheses.
+            echo "--- anything the build said about schemas ---"
+            if [ -f /tmp/assemble.log ]; then
+              # head swallows grep's exit code, so test the text, not the status.
+              said=$(grep -inE "schema|room\.|exportSchema|ksp" /tmp/assemble.log | head -40 || true)
+              if [ -n "$said" ]; then
+                echo "$said"
+              else
+                echo "  (the build said nothing about schemas at all)"
+              fi
+            else
+              echo "  (no assemble log to read)"
+            fi
+            echo "--- what the build did write under app/ ---"
+            find app -maxdepth 2 -name 'schemas*' -o -maxdepth 2 -name '*.json' \
+              | head -20 || true
             echo "::error::No app/schemas was produced. Room's schemaLocation is set in"\
               " app/build.gradle.kts; if that is still right then the KSP task did not run."
             exit 1
