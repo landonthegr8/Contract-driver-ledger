@@ -174,6 +174,16 @@ interface VehicleDao {
     @Query("SELECT * FROM vehicles ORDER BY is_default DESC, label")
     suspend fun all(): List<VehicleEntity>
 
+    @Query("SELECT * FROM vehicles WHERE id = :id")
+    suspend fun byId(id: String): VehicleEntity?
+
+    /** Case-insensitive, so "My Car" and "my car" are the same car. */
+    @Query("SELECT * FROM vehicles WHERE label = :label COLLATE NOCASE LIMIT 1")
+    suspend fun byLabel(label: String): VehicleEntity?
+
+    @Query("UPDATE vehicles SET is_default = 1 WHERE id = :id")
+    suspend fun makeDefault(id: String)
+
     @Upsert
     suspend fun upsert(vehicle: VehicleEntity)
 

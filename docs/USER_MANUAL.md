@@ -215,6 +215,29 @@ waiting for an offer. With one, your hourly rate is earnings over time you were
 actually working — a lower number, and the true one. Every screen says which
 basis it used.
 
+## Your vehicles
+
+**Setup → Your vehicles.** Add a car, rename one, correct its expected fuel
+economy, or mark one as no longer in use.
+
+Each vehicle keeps its own fuel economy, worked out from your own fill-ups, so
+changing car does not quietly leave the app costing your miles at the old car's
+rate. The screen shows both figures side by side: **Measured from your fill-ups**
+is the one every fuel cost actually uses once it exists, and **Miles per gallon
+you expect** is only used until then. Two fill-ups on the same car are what it
+takes to measure one.
+
+One vehicle is always the one chosen by default on a new trip or fill-up. With
+one car it is that car, and you never have to say so.
+
+**There is no delete, only "not in use".** A trip or a fuel receipt naming a
+vehicle that had been removed would have nothing to show you — in the app or in
+your spreadsheet. Turning a vehicle off takes it off new records and keeps every
+one you already made.
+
+**No plate, no VIN, no insurance number.** None of it is needed to work out what
+a mile costs you, so the app never asks and has nowhere to put it.
+
 ## Running costs
 
 Fuel is measured from your receipts and is not here. These are the costs that

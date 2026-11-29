@@ -34,6 +34,7 @@ import com.driverledger.ui.screens.RecordsScreen
 import com.driverledger.ui.screens.ServicesScreen
 import com.driverledger.ui.screens.SetupScreen
 import com.driverledger.ui.screens.TripEditScreen
+import com.driverledger.ui.screens.VehiclesScreen
 
 /** Every place the app can be. */
 object Routes {
@@ -47,6 +48,7 @@ object Routes {
     const val FUEL_NEW = "fuel/new"
     const val FUEL_EDIT = "fuel/edit"
     const val SERVICES = "services"
+    const val VEHICLES = "vehicles"
     const val COSTS = "costs"
     const val DATA = "data"
 
@@ -150,6 +152,7 @@ fun DriverLedgerApp(repository: LedgerRepository) {
             composable(Routes.SETUP) {
                 SetupScreen(
                     onOpenServices = { navController.navigate(Routes.SERVICES) },
+                    onOpenVehicles = { navController.navigate(Routes.VEHICLES) },
                     onOpenCosts = { navController.navigate(Routes.COSTS) },
                     onOpenData = { navController.navigate(Routes.DATA) },
                 )
@@ -193,6 +196,14 @@ fun DriverLedgerApp(repository: LedgerRepository) {
 
             composable(Routes.SERVICES) {
                 ServicesScreen(
+                    repository = repository,
+                    snackbarHostState = snackbarHostState,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.VEHICLES) {
+                VehiclesScreen(
                     repository = repository,
                     snackbarHostState = snackbarHostState,
                     onBack = { navController.popBackStack() },

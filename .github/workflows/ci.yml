@@ -319,7 +319,12 @@ jobs:
             tar -cz app/schemas | base64 -w0
             echo
           else
-            echo "No app/schemas directory was produced by this build."
+            # Loud, not quiet. Whether this file exists decides whether a
+            # migration test can ever be written, and the only way to find out
+            # used to be reading a thousand lines of build log.
+            echo "::error::No app/schemas was produced. Room's schemaLocation is set in"\
+              " app/build.gradle.kts; if that is still right then the KSP task did not run."
+            exit 1
           fi
 
       - name: Upload the lint and test reports

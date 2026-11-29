@@ -29,6 +29,7 @@ import com.driverledger.ui.Strings
 @Composable
 fun SetupScreen(
     onOpenServices: () -> Unit,
+    onOpenVehicles: () -> Unit,
     onOpenCosts: () -> Unit,
     onOpenData: () -> Unit,
 ) {
@@ -48,6 +49,17 @@ fun SetupScreen(
                 )
                 OutlinedButton(onClick = onOpenServices, modifier = Modifier.fillMaxWidth()) {
                     Text(Strings.SERVICES_TITLE)
+                }
+            }
+
+            SectionCard(title = Strings.VEHICLES_TITLE) {
+                Text(
+                    text = Strings.VEHICLES_INTRO,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onOpenVehicles, modifier = Modifier.fillMaxWidth()) {
+                    Text(Strings.VEHICLES_TITLE)
                 }
             }
 

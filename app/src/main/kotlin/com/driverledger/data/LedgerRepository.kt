@@ -521,15 +521,74 @@ class LedgerRepository(
         return created.id
     }
 
+    /**
+     * Adds, renames, re-rates or turns off a vehicle.
+     *
+     * There is no delete, for the same reason there is none for a platform: a
+     * trip or a fuel receipt naming a vehicle that no longer exists would show
+     * a raw id in the app and in the export. Turning one off takes it off new
+     * records and keeps every one already made.
+     *
+     * Two invariants are kept here rather than hoped for in the form:
+     *
+     *  - **Exactly one default.** A driver with one car should never have to
+     *    tick a box to say which one it is, and turning off the default would
+     *    otherwise leave the app with no vehicle to pre-fill. If the default
+     *    goes away, the first other active vehicle takes it.
+     *  - **No two vehicles with the same label**, ignoring case. Two rows
+     *    called "My car" make the picker unusable and make the fuel figures
+     *    impossible to read.
+     */
     suspend fun saveVehicle(vehicle: Vehicle): WriteOutcome = write("vehicle") {
-        // Clearing the old default and setting the new one is one change, not
-        // two. Half of it would leave no default vehicle at all.
+        val trimmed = vehicle.label.trim()
+        val clash = database.vehicles().byLabel(trimmed)
+        if (clash != null && clash.id != vehicle.id) {
+            return@write WriteOutcome.Refused(
+                "You already have a vehicle called \"${clash.label}\"."
+            )
+        }
+
+        val previous = database.vehicles().byId(vehicle.id)
+        val existingCount = database.vehicles().count()
+        val isOnlyVehicle = existingCount == 0 || (existingCount == 1 && previous != null)
+
+        // One car means it is the default, whatever the switch says. And a
+        // vehicle turned off cannot be the default: nothing would be able to
+        // select it.
+        val wanted = vehicle.copy(
+            label = trimmed,
+            isDefault = (vehicle.isDefault || isOnlyVehicle) && vehicle.active,
+        )
+
+        // All of it in one transaction, so there is never a moment with two
+        // defaults or none.
         database.withTransaction {
-            if (vehicle.isDefault) database.vehicles().clearDefault()
-            database.vehicles().upsert(vehicle.toEntity())
-            WriteOutcome.Saved("Vehicle saved.")
+            if (wanted.isDefault) database.vehicles().clearDefault()
+            database.vehicles().upsert(wanted.toEntity())
+
+            if (!wanted.isDefault) {
+                val rows = database.vehicles().all()
+                if (rows.none { it.isDefault }) {
+                    rows.firstOrNull { it.active }?.let { database.vehicles().makeDefault(it.id) }
+                }
+            }
+
+            val message = when {
+                previous == null ->
+                    "\"$trimmed\" added. It will show up when you record a trip or a fill-up."
+                !previous.label.equals(trimmed, ignoreCase = true) ->
+                    "Renamed to \"$trimmed\". Every trip and receipt for it follows the new name."
+                previous.active && !wanted.active ->
+                    "\"$trimmed\" turned off. It stops appearing on new records; " +
+                        "your history is kept."
+                !previous.active && wanted.active -> "\"$trimmed\" turned back on."
+                else -> "\"$trimmed\" saved."
+            }
+            WriteOutcome.Saved(message)
         }
     }
+
+    suspend fun vehicle(id: String): Vehicle? = database.vehicles().byId(id)?.toModel()
 
     /**
      * Writes down where a measured mileage figure came from.

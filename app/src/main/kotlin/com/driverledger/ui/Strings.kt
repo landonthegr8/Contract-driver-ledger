@@ -103,6 +103,42 @@ object Strings {
     const val UNPAID_HELP =
         "The drive to the pickup plus the drive away, as a share of everything you " +
             "drove. Platforms pay for none of it."
+    // --- vehicles ---
+    const val VEHICLES_TITLE = "Your vehicles"
+    const val VEHICLES_INTRO =
+        "The cars you work in. Each one keeps its own fuel economy, worked out from " +
+            "your fill-ups, so changing car does not quietly cost you the right " +
+            "figures.\n\n" +
+            "No plate, no VIN, no insurance number. None of it is needed to work out " +
+            "what a mile costs you, so none of it is asked for or kept."
+    const val ADD_VEHICLE = "Add a vehicle"
+    const val EDIT_VEHICLE_TITLE = "Edit this vehicle"
+    const val VEHICLE_LABEL = "What you call it"
+    const val VEHICLE_LABEL_HELP = "Anything you will recognise: \"the Corolla\", \"the truck\""
+    const val VEHICLE_LABEL_NEEDED = "Give it a name so you can tell them apart"
+    const val VEHICLE_FUEL_UNIT = "How you buy fuel"
+    const val VEHICLE_STATED_MPG = "Miles per gallon you expect"
+    const val VEHICLE_STATED_MPG_HELP =
+        "Only used until the app has measured the real figure from two fill-ups. " +
+            "Leave it blank if you would rather wait for the measured one."
+    const val VEHICLE_MEASURED_MPG = "Measured from your fill-ups"
+    const val VEHICLE_NOT_MEASURED_YET = "Not yet — needs two fill-ups"
+    const val VEHICLE_IS_DEFAULT = "Chosen by default on a new record"
+    const val VEHICLE_DEFAULT_LABEL = "Use this one by default"
+    const val VEHICLE_DEFAULT_HELP =
+        "New trips and fill-ups open with this vehicle already chosen. One vehicle " +
+            "is always the default, and with only one car it is that one."
+    const val VEHICLE_ON = "In use"
+    const val VEHICLE_OFF = "Not in use"
+    const val VEHICLE_OFF_HELP =
+        "Turning it off takes it off new trips and fill-ups and keeps every one you " +
+            "already recorded. There is no delete, because a receipt naming a vehicle " +
+            "that had been removed would have nothing to show you."
+    const val VEHICLE_TURNED_OFF = "Not in use"
+    const val VEHICLE_NO_IDENTIFIERS =
+        "This app never asks for a plate, a VIN or an insurance number, and has " +
+            "nowhere to put one."
+
     // --- shop and deliver ---
     const val SHOPPING_SECTION = "If you shopped for it"
     const val SHOPPING_HELP =
