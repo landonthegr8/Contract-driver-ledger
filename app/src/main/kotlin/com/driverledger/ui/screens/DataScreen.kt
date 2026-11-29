@@ -77,7 +77,12 @@ fun DataScreen(
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 val ledger = repository.ledgerForExport()
-                ExportWriter.write(context, uri, ledger)
+                ExportWriter.write(
+                    context = context,
+                    uri = uri,
+                    ledger = ledger,
+                    measuredLegs = repository.measuredLegsByTrip(),
+                )
             }
             when (outcome) {
                 is ExportWriter.Result.Written -> snackbarHostState.showSnackbar(

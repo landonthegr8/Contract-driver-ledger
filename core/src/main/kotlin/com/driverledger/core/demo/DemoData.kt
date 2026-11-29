@@ -11,6 +11,7 @@ import com.driverledger.core.model.CostPeriod
 import com.driverledger.core.model.CostRule
 import com.driverledger.core.model.DeliveryService
 import com.driverledger.core.model.FixedCostAllocation
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.model.FuelPurchase
 import com.driverledger.core.model.Shift
 import com.driverledger.core.model.Trip
@@ -222,12 +223,25 @@ object DemoData {
         ),
 
         // --- Saturday ---
+        // Shop and deliver: the driver went in and shopped the list first.
+        //
+        // In the sample on purpose, because it is the case that breaks a naive
+        // reading of these records. Measured from leaving the store this is a
+        // twelve-minute job for $12, which would read as sixty dollars an
+        // hour. Measured from walking in, it is thirty-four minutes, which is
+        // what it was. The twenty-two minutes in the aisles are in the figures
+        // below, and so is the phone-and-data cost of them.
         completed(
             id = "trip-9", service = "svc-dash", shift = "shift-sat", base = SATURDAY,
             offerMinute = 11, minutes = 24,
             offeredPay = "8.00", basePay = "3.00", tips = "7.00", incentives = "2.00",
             offeredMiles = "5.0", actualMiles = "6.3",
             toPickup = "1.9", back = "2.2",
+        ).copy(
+            shoppingStartedAt = at(SATURDAY, 18),
+            itemCount = 34,
+            startedAt = at(SATURDAY, 40),
+            completedAt = at(SATURDAY, 52),
         ),
         completed(
             id = "trip-10", service = "svc-gh", shift = "shift-sat", base = SATURDAY,
@@ -266,6 +280,19 @@ object DemoData {
             offeredMiles = "90.0", actualMiles = "90.0",
             toPickup = "5.0", back = "5.0",
         ).copy(deletedAt = at(SATURDAY, 200), notes = "Entered twice by mistake"),
+    )
+
+    /**
+     * Which drives the phone measured, for the trips in this sample.
+     *
+     * Two of trip-9's three legs, and neither of the others', because that is
+     * what real use looks like: a driver remembers to start a recording some
+     * of the time. A blank in that column of the spreadsheet means the figure
+     * was typed, which is not a complaint about it.
+     */
+    val measuredLegs: Map<String, Set<DriveLeg>> = mapOf(
+        "trip-9" to setOf(DriveLeg.PICKUP, DriveLeg.DELIVERY),
+        "trip-10" to setOf(DriveLeg.DELIVERY),
     )
 
     /** Everything, ready to hand to the calculations. */

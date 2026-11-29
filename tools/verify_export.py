@@ -36,7 +36,7 @@ check("all expected sheets present and in order", wb.sheetnames == expected, str
 ws = wb["Trips"]
 print(f"\nTrips: dims={ws.dimensions} max_row={ws.max_row} max_col={ws.max_column}")
 headers = [c.value for c in ws[1]]
-check("Trips has 40 columns", ws.max_column == 40, str(ws.max_column))
+check("Trips has 46 columns", ws.max_column == 46, str(ws.max_column))
 check("Trips has 13 data rows + header", ws.max_row == 14, str(ws.max_row))
 check("header row is bold", ws["A1"].font.bold is True)
 check("panes frozen below header", ws.freeze_panes == "A2", str(ws.freeze_panes))
@@ -45,7 +45,9 @@ check("autofilter set", ws.auto_filter.ref is not None, str(ws.auto_filter.ref))
 for name in ["Trip id","Service","Status","Offered pay","Gross earnings",
              "Miles to pickup (unpaid)","Paid-leg miles","Return miles (unpaid)",
              "All miles driven","Unpaid share of miles",
-             "Fuel cost","Net profit","Net margin","Standing charge share","Warnings"]:
+             "Fuel cost","Net profit","Net margin","Standing charge share","Warnings",
+             "Walked into store at","Minutes in store","Items","Seconds per item",
+             "Pay per item","Mileage measured by phone"]:
     check(f'column "{name}" exists', name in headers)
 
 idx = {h: i+1 for i, h in enumerate(headers) if h}
@@ -69,8 +71,8 @@ check("trips-sheet net is the per-trip total, before shift costs",
 
 net_col = idx["Net profit"]
 total_net = sum(v for v in (ws.cell(row=r, column=net_col).value for r in range(2, ws.max_row+1)) if v)
-# -8.47 overall less the 2.60 cost of the drive home, which is a shift cost.
-check("per-trip net profit sums to -5.87", abs(total_net + 5.87) < 0.005, f"{total_net:.4f}")
+# -8.54 overall less the 2.60 cost of the drive home, which is a shift cost.
+check("per-trip net profit sums to -5.94", abs(total_net + 5.94) < 0.005, f"{total_net:.4f}")
 
 stand_col = idx["Standing charge share"]
 total_stand = sum(v for v in (ws.cell(row=r, column=stand_col).value for r in range(2, ws.max_row+1)) if v)
@@ -158,10 +160,51 @@ check("payment labels hold no long digit runs",
           for v in (ws.cell(row=r, column=fh["Payment label"]).value for r in range(2, ws.max_row+1))),
       "labels: " + str([ws.cell(row=r, column=fh["Payment label"]).value for r in range(2, ws.max_row+1)]))
 
+# --- shop and deliver, and measured mileage ------------------------------
+# The sample contains one shop-and-deliver order on purpose. These check that
+# the columns carry the real figures and that an ordinary delivery leaves them
+# blank rather than filling them with zeroes.
+ws = wb["Trips"]
+shop_rows = [r for r in range(2, ws.max_row+1)
+             if ws.cell(row=r, column=idx["Items"]).value is not None]
+check("exactly one trip is a shop-and-deliver order", len(shop_rows) == 1, str(shop_rows))
+if shop_rows:
+    r = shop_rows[0]
+    def v(name):
+        return ws.cell(row=r, column=idx[name]).value
+    check("the shop order is trip-9", v("Trip id") == "trip-9", str(v("Trip id")))
+    check("items recorded", v("Items") == 34, str(v("Items")))
+    check("22 minutes in the store", v("Minutes in store") == 22, str(v("Minutes in store")))
+    # 22 minutes in the store plus 12 driving and dropping = 34 on the job.
+    # If the shopping were left out it would read 12, and $12 over 12 minutes
+    # is $60 an hour, which is the lie these columns exist to stop.
+    check("the job is measured from walking into the store, not leaving it",
+          v("Minutes on trip") == 34, str(v("Minutes on trip")))
+    check("seconds per item is 1320/34", abs((v("Seconds per item") or 0) - 38.8) < 0.05,
+          str(v("Seconds per item")))
+    check("pay per item is 12.00/34", abs((v("Pay per item") or 0) - 0.35) < 0.005,
+          str(v("Pay per item")))
+    check("walked-into-store reads back as a datetime",
+          isinstance(v("Walked into store at"), datetime.datetime), repr(v("Walked into store at")))
+    check("its measured legs are named",
+          v("Mileage measured by phone") == "To the pickup; To the customer",
+          repr(v("Mileage measured by phone")))
+
+measured = [ws.cell(row=r, column=idx["Mileage measured by phone"]).value
+            for r in range(2, ws.max_row+1)]
+check("most trips were typed, not measured, and say so with a blank",
+      len([m for m in measured if m]) == 2, str([m for m in measured if m]))
+check("nothing claims a leg that is not one of the three",
+      all(all(part.strip() in ("To the pickup", "To the customer", "Away afterwards",
+                               "Home at the end")
+              for part in m.split(";"))
+          for m in measured if m),
+      str([m for m in measured if m]))
+
 ws = wb["Daily"]
 dh = {h: i+1 for i,h in enumerate([c.value for c in ws[1]]) if h}
 daily_net = [ws.cell(row=r, column=dh["Net profit"]).value for r in range(2, ws.max_row+1)]
-check("daily net adds up to the overall net", abs(sum(daily_net) + 8.47) < 0.005, str(daily_net))
+check("daily net adds up to the overall net", abs(sum(daily_net) + 8.54) < 0.005, str(daily_net))
 daily_all = [ws.cell(row=r, column=dh["All miles driven"]).value for r in range(2, ws.max_row+1)]
 check("daily miles add up to 110.900", abs(sum(daily_all) - 110.900) < 0.0005, str(daily_all))
 daily_home = [ws.cell(row=r, column=dh["Miles home (unpaid)"]).value or 0

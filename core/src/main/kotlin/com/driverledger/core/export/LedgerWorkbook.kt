@@ -9,6 +9,9 @@ import com.driverledger.core.calc.displayMpg
 import com.driverledger.core.model.CostBasis
 import com.driverledger.core.model.CostRule
 import com.driverledger.core.money.Money
+import com.driverledger.core.track.DriveLeg
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -32,11 +35,22 @@ object LedgerWorkbook {
     private const val WIDE = 22
     private const val VERY_WIDE = 40
 
-    fun build(ledger: Ledger, generatedAt: Instant = Instant.now()): Workbook {
+    /**
+     * @param measuredLegs which of each trip's drives the phone measured
+     *   rather than the driver typing, keyed by trip id. Empty by default,
+     *   because this is the one thing in the workbook that cannot be worked
+     *   out from the ledger: it comes from the storage layer, which is the only
+     *   place that remembers where a figure came from.
+     */
+    fun build(
+        ledger: Ledger,
+        generatedAt: Instant = Instant.now(),
+        measuredLegs: Map<String, Set<DriveLeg>> = emptyMap(),
+    ): Workbook {
         val zone = ledger.zone
         return Workbook(
             sheets = listOfNotNull(
-                tripsSheet(ledger, zone),
+                tripsSheet(ledger, zone, measuredLegs),
                 fuelSheet(ledger, zone),
                 shiftsSheet(ledger),
                 summarySheet("Daily", ledger.byPeriod(PeriodGranularity.DAY)),
@@ -61,6 +75,11 @@ object LedgerWorkbook {
         Column("Accepted at", WIDE),
         Column("Started at", WIDE),
         Column("Completed at", WIDE),
+        Column("Walked into store at", WIDE),
+        Column("Minutes in store", NORMAL),
+        Column("Items", NARROW),
+        Column("Seconds per item", NORMAL),
+        Column("Pay per item", NORMAL),
         Column("Offered pay", NORMAL),
         Column("Base pay", NORMAL),
         Column("Tips", NARROW),
@@ -75,6 +94,7 @@ object LedgerWorkbook {
         Column("All miles driven", NORMAL),
         Column("Unpaid share of miles", NORMAL),
         Column("Mileage source", NORMAL),
+        Column("Mileage measured by phone", WIDE),
         Column("Minutes on trip", NORMAL),
         Column("Vehicle", NORMAL),
         Column("Fuel cost", NORMAL),
@@ -95,12 +115,23 @@ object LedgerWorkbook {
         Column("Warnings", VERY_WIDE),
     )
 
-    private fun tripsSheet(ledger: Ledger, zone: ZoneId): Sheet {
-        val rows = ledger.trips.map { calculated -> tripRow(ledger, calculated, zone) }
+    private fun tripsSheet(
+        ledger: Ledger,
+        zone: ZoneId,
+        measuredLegs: Map<String, Set<DriveLeg>>,
+    ): Sheet {
+        val rows = ledger.trips.map { calculated ->
+            tripRow(ledger, calculated, zone, measuredLegs[calculated.trip.id].orEmpty())
+        }
         return Sheet(name = "Trips", columns = TRIP_COLUMNS, rows = rows)
     }
 
-    private fun tripRow(ledger: Ledger, calculated: CalculatedTrip, zone: ZoneId): List<Cell> {
+    private fun tripRow(
+        ledger: Ledger,
+        calculated: CalculatedTrip,
+        zone: ZoneId,
+        measured: Set<DriveLeg>,
+    ): List<Cell> {
         val trip = calculated.trip
         val economics = calculated.economics
         val otherDirect = economics.costLines
@@ -116,6 +147,17 @@ object LedgerWorkbook {
             Cell.dateTime(local(trip.acceptedAt, zone)),
             Cell.dateTime(local(trip.startedAt, zone)),
             Cell.dateTime(local(trip.completedAt, zone)),
+            // Shopping. Blank throughout on an ordinary delivery, which is
+            // what "there was no shopping" has to look like -- a zero here
+            // would read as "went in and came straight out".
+            Cell.dateTime(local(trip.shoppingStartedAt, zone)),
+            Cell.integer(trip.shoppingDuration?.toMinutes()?.toInt()),
+            Cell.integer(trip.itemCount),
+            Cell.decimal(
+                trip.secondsPerItem?.let { BigDecimal.valueOf(it).setScale(1, RoundingMode.HALF_UP) },
+                CellStyle.DECIMAL_3,
+            ),
+            Cell.money(trip.payPerItem),
             Cell.money(trip.offeredPay),
             Cell.money(trip.basePay),
             Cell.money(trip.tips),
@@ -130,6 +172,15 @@ object LedgerWorkbook {
             Cell.miles(economics.billableMiles),
             Cell.percent(economics.unpaidMileageShare),
             Cell.text(economics.mileageSource.name),
+            // Which of these mileage figures a machine measured. Blank means
+            // the driver typed all of them, which is not a complaint: a typed
+            // figure read off a dashboard is often the better one.
+            Cell.text(
+                DriveLeg.entries
+                    .filter { it in measured }
+                    .joinToString("; ") { it.exportLabel }
+                    .ifEmpty { null }
+            ),
             Cell.integer(economics.duration?.toMinutes()?.toInt()),
             Cell.text(ledger.vehicleLabel(trip.vehicleId)),
             Cell.money(economics.fuelCost),

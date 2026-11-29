@@ -263,6 +263,15 @@ It opens in Excel, Google Sheets, LibreOffice and Numbers. Money is real
 numbers, dates are real dates, percentages are real percentages — sort it,
 filter it, build your own formulas on it.
 
+The Trips sheet carries both what you recorded and what the app worked out from
+it, side by side, so you or an accountant can redo the arithmetic without
+trusting ours. That includes the shopping — **Walked into store at**, **Minutes
+in store**, **Items**, **Seconds per item**, **Pay per item** — and
+**Mileage measured by phone**, which names the legs the phone measured and is
+blank for the ones you typed. Blank there is not a complaint: a figure read off
+your dashboard is often the better one. What matters is that afterwards you can
+tell which is which.
+
 **This is your backup.** There is no cloud copy: your earnings are not sent to
 anyone's servers, not even your own Google account. Export somewhere that is
 itself backed up, regularly.

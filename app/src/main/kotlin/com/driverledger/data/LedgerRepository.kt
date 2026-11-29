@@ -13,6 +13,7 @@ import com.driverledger.core.money.Miles
 import com.driverledger.core.store.LedgerSnapshot
 import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.track.DriveMeasurement
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
@@ -583,6 +584,23 @@ class LedgerRepository(
         database.driveRecordings().forTrip(tripId)
             .filter { it.leg != null }
             .associate { it.leg!! to Miles.ofMilliMiles(it.milliMiles) }
+
+    /**
+     * Which legs were measured, for every trip at once, for the export.
+     *
+     * A leg whose name no longer corresponds to anything is dropped rather
+     * than guessed at: a blank in that column means "typed, or not known",
+     * which is true either way, and inventing a leg would not be.
+     */
+    suspend fun measuredLegsByTrip(): Map<String, Set<DriveLeg>> =
+        database.driveRecordings().all()
+            .mapNotNull { row ->
+                val trip = row.tripId ?: return@mapNotNull null
+                val leg = DriveLeg.named(row.leg) ?: return@mapNotNull null
+                trip to leg
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, legs) -> legs.toSet() }
 
     suspend fun saveCostRule(rule: CostRule): WriteOutcome = write("operating cost") {
         database.costRules().upsert(rule.toEntity())

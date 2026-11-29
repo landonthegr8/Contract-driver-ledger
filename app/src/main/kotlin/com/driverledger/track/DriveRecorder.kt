@@ -7,27 +7,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.driverledger.core.money.Miles
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.track.DriveMeasurement
 import com.driverledger.core.track.DriveTrack
 import com.driverledger.core.track.Fix
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** Which leg of a trip a recording is meant to fill in. */
-enum class DriveLeg {
-    /** Unpaid: the drive to the shop or restaurant. */
-    PICKUP,
-
-    /** The delivery itself, which is the part the offer pays for. */
-    DELIVERY,
-
-    /** Unpaid: the drive away afterwards. */
-    RETURN,
-
-    /** Unpaid, and only counted if the driver says so: the drive home. */
-    HOME,
-}
 
 /** What a recording in progress looks like to the rest of the app. */
 data class RecordingState(

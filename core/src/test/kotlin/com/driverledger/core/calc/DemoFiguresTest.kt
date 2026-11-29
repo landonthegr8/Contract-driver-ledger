@@ -49,23 +49,23 @@ class DemoFiguresTest {
     fun `overhead and net profit hold their exact values`() {
         val overall = ledger.overall()
         assertEquals(Money.parse("10.78"), overall.fuelCost)
-        assertEquals(Money.parse("34.47"), overall.directCosts)
+        assertEquals(Money.parse("34.54"), overall.directCosts)
         assertEquals(Money.parse("46.00"), overall.standingCharges)
         assertEquals(Money.parse("2.60"), overall.commuteCosts)
-        assertEquals(Money.parse("83.07"), overall.totalOverhead)
-        assertEquals(Money.parse("-8.47"), overall.netProfit)
+        assertEquals(Money.parse("83.14"), overall.totalOverhead)
+        assertEquals(Money.parse("-8.54"), overall.netProfit)
     }
 
     @Test
     fun `counting the unpaid legs is what turns this weekend from a profit into a loss`() {
         // The whole reason the app exists, pinned as a test.
         //
-        // Costed on the delivery legs alone, the sample weekend clears 9.12.
+        // Costed on the delivery legs alone, the sample weekend clears 9.05.
         // Counted honestly — including the drive to each pickup and the drive
-        // away afterwards — it loses 5.87. Same pay, same offers; the
+        // away afterwards — it loses 8.54. Same pay, same offers; the
         // difference is 48.4 miles of fuel and wear that nobody paid for.
         val honest = ledger.overall()
-        assertEquals(Money.parse("-8.47"), honest.netProfit)
+        assertEquals(Money.parse("-8.54"), honest.netProfit)
         assertTrue(honest.netProfit.isNegative)
 
         val paidLegsOnly = Ledger.build(
@@ -78,7 +78,7 @@ class DemoFiguresTest {
             zone = DemoData.ZONE,
         ).overall()
 
-        assertEquals(Money.parse("9.12"), paidLegsOnly.netProfit)
+        assertEquals(Money.parse("9.05"), paidLegsOnly.netProfit)
         assertEquals(
             Money.parse("17.59"),
             paidLegsOnly.netProfit - honest.netProfit,
@@ -90,11 +90,11 @@ class DemoFiguresTest {
     @Test
     fun `offered pay was well above what the work actually paid`() {
         // The whole point of the app: 90.20 was dangled, 74.60 arrived, and
-        // 9.12 was left after the cost of earning it.
+        // 8.54 was lost after the cost of earning it.
         val overall = ledger.overall()
         assertEquals(Money.parse("90.20"), overall.offeredPay)
         assertEquals(Money.parse("74.60"), overall.grossEarnings)
-        assertEquals(Money.parse("-8.47"), overall.netProfit)
+        assertEquals(Money.parse("-8.54"), overall.netProfit)
     }
 
     @Test
@@ -145,13 +145,13 @@ class DemoFiguresTest {
     @Test
     fun `the rates a driver would actually look at`() {
         val overall = ledger.overall()
-        assertEquals(BigDecimal("-0.1135"), overall.netMargin)
+        assertEquals(BigDecimal("-0.1145"), overall.netMargin)
         assertEquals(BigDecimal("0.7500"), overall.acceptanceRate)
         assertEquals(Duration.ofHours(8).plusMinutes(45), overall.hourlyWindow)
         assertEquals(HourlyBasis.CLOCKED, overall.hourlyBasis)
-        assertEquals(BigDecimal("-0.97"), overall.netPerHour!!.toBigDecimal(2))
+        assertEquals(BigDecimal("-0.98"), overall.netPerHour!!.toBigDecimal(2))
         // Divided by all 110.9 miles, not just the 54.1 that were paid for.
-        assertEquals(BigDecimal("-0.0764"), overall.netPerMile!!.toBigDecimal(4))
+        assertEquals(BigDecimal("-0.0770"), overall.netPerMile!!.toBigDecimal(4))
     }
 
     @Test
@@ -170,8 +170,14 @@ class DemoFiguresTest {
         assertEquals(Money.parse("-8.54"), friday.netProfit)
 
         assertEquals(Money.parse("32.50"), saturday.grossEarnings)
-        assertEquals(Money.parse("32.43"), saturday.totalOverhead)
-        assertEquals(Money.parse("0.07"), saturday.netProfit)
+        // Saturday's trip-9 is the shop-and-deliver order. Recording the
+        // twenty-two minutes in the store adds ten minutes to the job, and ten
+        // minutes of the phone-and-data rate is seven cents -- which is the
+        // whole of the difference between this and the figures before the
+        // shopping could be written down. It also takes Saturday from seven
+        // cents of profit to nothing at all, which is the honest answer.
+        assertEquals(Money.parse("32.50"), saturday.totalOverhead)
+        assertEquals(Money.ZERO, saturday.netProfit)
 
         assertEquals(ledger.overall().netProfit, friday.netProfit + saturday.netProfit)
     }

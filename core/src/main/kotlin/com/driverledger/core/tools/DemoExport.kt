@@ -39,7 +39,14 @@ object DemoExport {
         )
 
         target.outputStream().use { stream ->
-            XlsxWriter.write(LedgerWorkbook.build(ledger, GENERATED_AT), stream)
+            XlsxWriter.write(
+                LedgerWorkbook.build(
+                    ledger = ledger,
+                    generatedAt = GENERATED_AT,
+                    measuredLegs = DemoData.measuredLegs,
+                ),
+                stream,
+            )
         }
 
         val overall = ledger.overall()
@@ -112,7 +119,11 @@ object DemoExport {
 
         println()
         println("=== Sheets written ===")
-        LedgerWorkbook.build(ledger, GENERATED_AT).sheets.forEach { sheet ->
+        LedgerWorkbook.build(
+            ledger = ledger,
+            generatedAt = GENERATED_AT,
+            measuredLegs = DemoData.measuredLegs,
+        ).sheets.forEach { sheet ->
             println("  ${sheet.name}: ${sheet.columns.size} columns, ${sheet.rows.size} rows")
         }
     }

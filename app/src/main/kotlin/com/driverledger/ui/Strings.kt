@@ -138,9 +138,11 @@ object Strings {
             "noise is thrown away instead. The figure is yours to accept or change.\n\n" +
             "Nowhere you have been is saved. The app keeps the distance, not the route."
     const val RECORD_WHICH_LEG = "Which drive is this?"
-    const val LEG_PICKUP = "To the pickup"
-    const val LEG_DELIVERY = "To the customer"
-    const val LEG_RETURN = "Away afterwards"
+
+    // The names of the legs themselves are the one exception to everything the
+    // driver reads living in this file: they are in DriveLeg, in :core, because
+    // the exported spreadsheet labels the same four legs and a second copy of
+    // the names here would drift from that one without anything failing.
     const val RECORDING_NOW = "Recording"
     const val RECORDING_WAITING = "Waiting for a GPS signal"
     const val STOP_RECORDING = "Stop and use this"

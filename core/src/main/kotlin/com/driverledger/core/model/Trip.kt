@@ -318,13 +318,21 @@ data class Trip(
             return shopping.seconds.toDouble() / items
         }
 
-    /** What the order paid for each item shopped, when both are known. */
+    /**
+     * What the order paid for each item shopped, when both are known.
+     *
+     * The average, to the nearest cent. It was the first share of an exact
+     * allocation, which is a different question: splitting $12.00 across 34
+     * items hands 36 cents to the first ten of them and 35 to the rest, so
+     * reading the first share reported 36 and flattered the order by a third
+     * of a cent. 35 is the nearest true answer and the one a driver means.
+     */
     val payPerItem: Money?
         get() {
             val items = itemCount ?: return null
             if (items <= 0) return null
             if (!status.countsInEarnings) return null
-            return grossEarnings.allocate(List(items) { 1L }).firstOrNull()
+            return grossEarnings.dividedBy(items.toLong())
         }
 
     companion object {

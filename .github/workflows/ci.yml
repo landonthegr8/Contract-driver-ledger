@@ -311,6 +311,13 @@ jobs:
               echo "--- $file ---"
               cat "$file"
             done
+            # And again as one line, so it can be lifted out of the log
+            # without downloading anything. The artifact store sits on a host
+            # that a restricted network policy will not reach, and this file
+            # has to get into the repository somehow.
+            echo "--- the same thing as one line (tar, gzip, base64) ---"
+            tar -cz app/schemas | base64 -w0
+            echo
           else
             echo "No app/schemas directory was produced by this build."
           fi

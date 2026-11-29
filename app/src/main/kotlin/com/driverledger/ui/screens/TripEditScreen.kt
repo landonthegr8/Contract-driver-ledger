@@ -38,9 +38,9 @@ import com.driverledger.core.model.TripStatus
 import com.driverledger.core.model.TripTimes
 import com.driverledger.core.model.Vehicle
 import com.driverledger.core.money.Miles
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.money.Money
 import com.driverledger.data.LedgerRepository
-import com.driverledger.track.DriveLeg
 import com.driverledger.ui.ConfirmDialog
 import com.driverledger.ui.DecimalField
 import com.driverledger.ui.Format

@@ -25,8 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.driverledger.core.money.Miles
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.data.LedgerRepository
-import com.driverledger.track.DriveLeg
 import com.driverledger.track.DriveRecorder
 import com.driverledger.track.RecordingState
 import com.driverledger.ui.ConfirmDialog
@@ -36,13 +36,16 @@ import com.driverledger.ui.SectionCard
 import com.driverledger.ui.Strings
 import kotlinx.coroutines.launch
 
-/** What a leg of the drive is called on screen. */
-internal fun legLabel(leg: DriveLeg): String = when (leg) {
-    DriveLeg.PICKUP -> Strings.LEG_PICKUP
-    DriveLeg.DELIVERY -> Strings.LEG_DELIVERY
-    DriveLeg.RETURN -> Strings.LEG_RETURN
-    DriveLeg.HOME -> Strings.LEG_RETURN
-}
+/**
+ * What a leg of the drive is called.
+ *
+ * The words come from [DriveLeg] itself rather than from [Strings], against
+ * this app's usual rule, because the spreadsheet has to label the same legs
+ * and two lists of the same four names would drift. A mismatch there would be
+ * quiet: the chips would say one thing and the export another, and nothing
+ * would fail.
+ */
+internal fun legLabel(leg: DriveLeg): String = leg.exportLabel
 
 /**
  * Start and stop a measured drive, and decide what to do with the figure.

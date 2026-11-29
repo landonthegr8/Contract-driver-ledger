@@ -116,9 +116,10 @@ class ShopAndDeliverTest {
         )
         // 2100 seconds over 42 items is 50 seconds an item.
         assertEquals(50.0, shop.secondsPerItem)
-        // $24.00 across 42 items is 57 cents, give or take the remainder.
-        val perItem = shop.payPerItem
-        assertTrue(perItem != null && perItem.cents in 57..58, "got $perItem")
+        // 2400 cents across 42 items is 57.14, so 57 to the nearest cent. Not
+        // 58: that is what the first share of an exact allocation would be,
+        // and an average that rounds everything up is not an average.
+        assertEquals(Money.ofCents(57), shop.payPerItem)
     }
 
     @Test

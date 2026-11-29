@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.driverledger.core.calc.Ledger
 import com.driverledger.core.export.LedgerWorkbook
+import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.export.XlsxWriter
 import java.io.IOException
 import java.time.Instant
@@ -37,8 +38,13 @@ object ExportWriter {
     fun suggestedFileName(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String =
         "contract-driver-ledger-" + now.atZone(zone).format(FILE_STAMP) + ".xlsx"
 
-    fun write(context: Context, uri: Uri, ledger: Ledger): Result {
-        val workbook = LedgerWorkbook.build(ledger)
+    fun write(
+        context: Context,
+        uri: Uri,
+        ledger: Ledger,
+        measuredLegs: Map<String, Set<DriveLeg>> = emptyMap(),
+    ): Result {
+        val workbook = LedgerWorkbook.build(ledger, measuredLegs = measuredLegs)
         return try {
             val stream = context.contentResolver.openOutputStream(uri, "wt")
                 ?: return Result.Failed(
