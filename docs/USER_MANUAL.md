@@ -355,6 +355,20 @@ line numbers. **Nothing is saved until you press Save.**
 A row the app cannot read is skipped and reported, never guessed at. The rest
 still import.
 
+### Reading your own export back in
+
+Your export is an .xlsx with ten sheets, and the importer reads CSV — so to
+bring records back, save the **Trips** sheet as a CSV first (any spreadsheet app
+will) and point the importer at that. The column headings match on purpose, so
+there is nothing to work out: **Walked into store at** and **Items** map to the
+fields of the same names.
+
+**Be clear-eyed about what this is.** It brings back trips. It does **not**
+bring back fuel receipts, shifts, running costs or vehicles — the importer reads
+trips only. So your export is a complete *record* you can read and keep forever,
+but it is not a one-press restore, and you should not treat it as one. If that
+matters to you, say so and it can be built.
+
 ## Correcting and deleting
 
 Tap a record, change it, save. Totals update immediately.

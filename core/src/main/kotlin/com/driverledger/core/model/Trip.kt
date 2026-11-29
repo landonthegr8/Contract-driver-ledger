@@ -170,6 +170,30 @@ data class Trip(
                 "A trip cannot finish before it was accepted"
             }
         }
+
+        // Against the offer, not just against the acceptance.
+        //
+        // These were checked only against acceptedAt, which is optional -- so
+        // a CSV import with no "Accepted time" column could store a trip that
+        // finished, or was shopped for, before the offer for it had even
+        // arrived. The form checked it; the model did not, and the model is
+        // what the import goes through. offeredAt is never null, so these
+        // always apply.
+        if (completedAt != null) {
+            require(!completedAt.isBefore(offeredAt)) {
+                "A trip cannot finish before the offer arrived"
+            }
+        }
+        if (startedAt != null) {
+            require(!startedAt.isBefore(offeredAt)) {
+                "A trip cannot start before the offer arrived"
+            }
+        }
+        if (shoppingStartedAt != null) {
+            require(!shoppingStartedAt.isBefore(offeredAt)) {
+                "The shopping cannot start before the offer arrived"
+            }
+        }
         require(itemCount == null || itemCount >= 0) {
             "An order cannot have fewer than no items"
         }

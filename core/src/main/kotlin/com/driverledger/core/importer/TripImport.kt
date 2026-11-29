@@ -24,6 +24,18 @@ enum class TripField(val label: String, val required: Boolean = false) {
     STATUS("Status"),
     OFFERED_AT("Offer time", required = true),
     ACCEPTED_AT("Accepted time"),
+
+    /**
+     * Walking into the store, on a shop-and-deliver order.
+     *
+     * Named to match the exported spreadsheet's column, so a driver restoring
+     * their own export can see which goes where. Without these two fields an
+     * export could be read back only with the shopping thrown away, which
+     * makes the file a record rather than a copy.
+     */
+    SHOPPING_STARTED_AT("Walked into store at"),
+    ITEM_COUNT("Items"),
+
     STARTED_AT("Start time"),
     COMPLETED_AT("Finish time"),
     OFFERED_PAY("Offered pay"),
@@ -207,9 +219,21 @@ class TripImporter(
             miles[field] = distance
         }
 
+        val itemCount = raw(TripField.ITEM_COUNT)?.let { text ->
+            val count = text.trim().toIntOrNull()
+                ?: return fail(TripField.ITEM_COUNT, "\"$text\" is not a whole number of items.")
+            if (count < 0) {
+                return fail(TripField.ITEM_COUNT, "\"$text\" is negative, which a count cannot be.")
+            }
+            count
+        }
+
         val times = mutableMapOf<TripField, Instant>()
         for (field in listOf(
-            TripField.ACCEPTED_AT, TripField.STARTED_AT, TripField.COMPLETED_AT
+            TripField.ACCEPTED_AT,
+            TripField.SHOPPING_STARTED_AT,
+            TripField.STARTED_AT,
+            TripField.COMPLETED_AT,
         )) {
             val text = raw(field) ?: continue
             val moment = parseMoment(text)
@@ -231,6 +255,8 @@ class TripImporter(
                     pickupMiles = miles[TripField.PICKUP_MILES],
                     returnMiles = miles[TripField.RETURN_MILES],
                     acceptedAt = times[TripField.ACCEPTED_AT],
+                    shoppingStartedAt = times[TripField.SHOPPING_STARTED_AT],
+                    itemCount = itemCount,
                     startedAt = times[TripField.STARTED_AT],
                     completedAt = times[TripField.COMPLETED_AT],
                     basePay = money[TripField.BASE_PAY],
