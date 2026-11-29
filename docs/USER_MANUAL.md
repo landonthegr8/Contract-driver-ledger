@@ -227,6 +227,16 @@ is the one every fuel cost actually uses once it exists, and **Miles per gallon
 you expect** is only used until then. Two fill-ups on the same car are what it
 takes to measure one.
 
+The factory figure is a good thing to put in "Miles per gallon you expect" if
+you know it — but **use the city number**, not the combined or the highway one.
+Delivery work is city driving, and the highway figure would flatter your costs
+from the first day.
+
+**Size of the fuel tank** is optional and changes no cost at all. What a mile
+costs you is the price of a gallon divided by your miles per gallon, and the
+size of your tank is in neither of those. It is there to catch a typo, and it is
+worth filling in for that alone — see below.
+
 One vehicle is always the one chosen by default on a new trip or fill-up. With
 one car it is that car, and you never have to say so.
 
@@ -237,6 +247,39 @@ one you already made.
 
 **No plate, no VIN, no insurance number.** None of it is needed to work out what
 a mile costs you, so the app never asks and has nowhere to put it.
+
+### The one mistake that gives you a wrong answer instead of no answer
+
+Everywhere else, a gap shows as a dash. A mis-typed fill-up quantity does not.
+
+Type 1.88 gallons when you put in 18.8 and the app works out ten times your real
+miles per gallon, divides the fuel cost of every trip after it by ten, and shows
+you the result as fact. Nothing on the screen looks odd. It is the worst thing
+this app can do to you, so there are now two checks against it:
+
+- **If the quantity is bigger than your tank**, the fuel form says so the moment
+  you type it. It does not stop you saving — a pump rounds, a real tank differs
+  from the book figure, and you might have filled a can too — but it will not let
+  it past in silence. This check needs the tank size, which is the whole reason
+  that field exists.
+- **If a pair of fill-ups works out to an economy no car gets**, the app does not
+  count it, and says why on that receipt. The bounds are deliberately wide: 8
+  miles a gallon in a loaded truck is real and is left alone, and so is 58 in a
+  hybrid. It is looking for an error of a factor of ten, which is what a decimal
+  point in the wrong place does.
+
+Either way, **the receipt is kept** — you still spent that money. It is only the
+economy figure that is set aside, and the Fuel screen tells you which fill-ups
+did not count and why.
+
+### Why a fill-up shows no miles per gallon
+
+This used to be a mystery; now each receipt says so itself. The reasons are:
+it is the first fill-up for that vehicle, so there is no distance behind it yet;
+one of the two stops was not a full tank; the odometer reading is lower than the
+one before it; the odometer did not move; the quantity is bigger than the tank;
+or the pair works out to an impossible economy. Your spreadsheet carries the
+same explanation in a **Why no mileage** column.
 
 ## Running costs
 

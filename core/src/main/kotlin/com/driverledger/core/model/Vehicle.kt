@@ -1,6 +1,7 @@
 package com.driverledger.core.model
 
 import com.driverledger.core.money.FuelEfficiency
+import com.driverledger.core.money.Gallons
 
 /** Whether a vehicle's fuel is measured in US gallons or in litres. */
 enum class FuelUnit(val label: String, val shortLabel: String) {
@@ -21,6 +22,27 @@ data class Vehicle(
     val label: String,
     val fuelUnit: FuelUnit = FuelUnit.GALLONS,
     val nominalEfficiency: FuelEfficiency? = null,
+
+    /**
+     * How much the fuel tank holds, when the driver knows.
+     *
+     * This does **not** go into any cost. Fuel cost per mile is the price of a
+     * gallon divided by miles per gallon, and measured mpg is miles driven
+     * divided by gallons added; the size of the tank appears in neither, and
+     * recording it cannot make either figure better.
+     *
+     * What it does is make an impossible fill-up impossible to save unnoticed.
+     * A volume larger than the tank is not a fill-up, it is a typo, and a
+     * mis-typed volume silently multiplies or divides the measured economy --
+     * and so every profit figure that rests on it -- by a factor of ten. That
+     * is the worst failure this app has, because it is wrong rather than
+     * missing, and nothing about the screen would look amiss.
+     *
+     * Null when unknown, which is most of the time. Everything works without
+     * it; the check simply does not fire.
+     */
+    val tankSize: Gallons? = null,
+
     val isDefault: Boolean = false,
     val active: Boolean = true,
 ) {
@@ -32,6 +54,9 @@ data class Vehicle(
         }
         require(nominalEfficiency == null || nominalEfficiency.isPositive) {
             "A vehicle's stated efficiency must be greater than zero"
+        }
+        require(tankSize == null || tankSize.isPositive) {
+            "A fuel tank has to hold more than nothing"
         }
     }
 

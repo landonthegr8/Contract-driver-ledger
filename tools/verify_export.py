@@ -201,6 +201,44 @@ check("nothing claims a leg that is not one of the three",
           for m in measured if m),
       str([m for m in measured if m]))
 
+# --- why a fill-up did not measure -------------------------------------
+# The app has always worked this out and, until now, showed it to nobody.
+ws = wb["Fuel"]
+fh2 = {h: i+1 for i, h in enumerate([c.value for c in ws[1]]) if h}
+check('column "Why no mileage" exists', "Why no mileage" in fh2)
+why = [ws.cell(row=r, column=fh2["Why no mileage"]).value
+       for r in range(2, ws.max_row+1)]
+explained = [w for w in why if w]
+check("exactly one fill-up is explained, the first one",
+      len(explained) == 1, str(why))
+if explained:
+    check("the explanation is a sentence, not an enum name",
+          explained[0][0].isupper() and explained[0].endswith(".")
+          and "_" not in explained[0],
+          repr(explained[0]))
+    check("it says why, in words a driver can act on",
+          "first fill-up" in explained[0], repr(explained[0]))
+# A row that measured must not also carry an excuse, and the other way round.
+mpg_col = fh2["Measured mpg"]
+contradictions = [
+    r for r in range(2, ws.max_row+1)
+    if (ws.cell(row=r, column=mpg_col).value is not None)
+    == bool(ws.cell(row=r, column=fh2["Why no mileage"]).value)
+]
+check("every fill-up either measured or says why, never both and never neither",
+      not contradictions, str(contradictions))
+
+ws = wb["Vehicles"]
+vh = {h: i+1 for i, h in enumerate([c.value for c in ws[1]]) if h}
+for name in ["Tank holds", "Fill-ups that did not count", "Measured rolling mpg"]:
+    check(f'Vehicles column "{name}" exists', name in vh)
+check("the tank size is carried through as a number",
+      abs((ws.cell(row=2, column=vh["Tank holds"]).value or 0) - 13.2) < 0.0005,
+      str(ws.cell(row=2, column=vh["Tank holds"]).value))
+check("the count of fill-ups that did not measure is 1",
+      ws.cell(row=2, column=vh["Fill-ups that did not count"]).value == 1,
+      str(ws.cell(row=2, column=vh["Fill-ups that did not count"]).value))
+
 ws = wb["Daily"]
 dh = {h: i+1 for i,h in enumerate([c.value for c in ws[1]]) if h}
 daily_net = [ws.cell(row=r, column=dh["Net profit"]).value for r in range(2, ws.max_row+1)]

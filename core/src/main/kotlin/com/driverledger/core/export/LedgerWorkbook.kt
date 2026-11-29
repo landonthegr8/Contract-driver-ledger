@@ -230,6 +230,7 @@ object LedgerWorkbook {
         Column("Miles since last fill", NORMAL),
         Column("Measured mpg", NORMAL),
         Column("Fuel $/mile", NORMAL),
+        Column("Why no mileage", VERY_WIDE),
         Column("Notes", VERY_WIDE),
     )
 
@@ -237,6 +238,13 @@ object LedgerWorkbook {
         val intervalsByEnd = ledger.fuelModels.values
             .flatMap { it.intervals }
             .associateBy { it.toPurchaseId }
+
+        // Why a receipt produced no economy figure. The app has always worked
+        // this out and never shown it to anybody, which left a driver with
+        // three fill-ups and no mpg no way at all to find out why.
+        val skippedById = ledger.fuelModels.values
+            .flatMap { it.skipped }
+            .associate { it.purchaseId to it.message }
 
         val rows = ledger.fuelPurchases
             .sortedByDescending { it.purchasedAt }
@@ -257,6 +265,7 @@ object LedgerWorkbook {
                     Cell.miles(interval?.distance),
                     Cell.decimal(interval?.efficiency?.displayMpg(2), CellStyle.DECIMAL_3),
                     Cell.decimal(interval?.costPerMile?.toBigDecimal(4), CellStyle.RATE_PER_MILE),
+                    Cell.text(skippedById[purchase.id]),
                     Cell.text(purchase.notes),
                 )
             }
@@ -425,7 +434,9 @@ object LedgerWorkbook {
             Column("Fuel unit", NORMAL),
             Column("Efficiency you entered", NORMAL),
             Column("Measured rolling mpg", NORMAL),
+            Column("Tank holds", NORMAL),
             Column("Usable fill-up intervals", NORMAL),
+            Column("Fill-ups that did not count", NORMAL),
             Column("Default", NARROW),
             Column("Active", NARROW),
         )
@@ -437,7 +448,9 @@ object LedgerWorkbook {
                 Cell.text(vehicle.fuelUnit.label),
                 Cell.decimal(vehicle.nominalEfficiency?.displayMpg(2), CellStyle.DECIMAL_3),
                 Cell.decimal(model?.rollingEfficiency?.displayMpg(2), CellStyle.DECIMAL_3),
+                Cell.gallons(vehicle.tankSize),
                 Cell.integer(model?.intervals?.size ?: 0),
+                Cell.integer(model?.skipped?.size ?: 0),
                 Cell.Flag(vehicle.isDefault),
                 Cell.Flag(vehicle.active),
             )

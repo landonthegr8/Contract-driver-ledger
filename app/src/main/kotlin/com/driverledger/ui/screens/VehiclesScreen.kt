@@ -42,6 +42,7 @@ import com.driverledger.core.model.FuelUnit
 import com.driverledger.core.model.Ids
 import com.driverledger.core.model.Vehicle
 import com.driverledger.core.money.FuelEfficiency
+import com.driverledger.core.money.Gallons
 import com.driverledger.core.calc.displayMpg
 import com.driverledger.data.LedgerRepository
 import com.driverledger.ui.DecimalField
@@ -145,6 +146,23 @@ fun VehiclesScreen(
                                 value = vehicle.nominalEfficiency?.let { Format.mpg(it) }
                                     ?: Strings.NOT_KNOWN,
                             )
+                            KeyValueRow(
+                                label = Strings.VEHICLE_TANK_SIZE,
+                                value = vehicle.tankSize?.let { tank ->
+                                    Format.volume(tank, vehicle.fuelUnit)
+                                } ?: Strings.VEHICLE_TANK_UNKNOWN,
+                            )
+
+                            // How many of this vehicle's fill-ups produced no
+                            // economy figure, and so are worth a look. Until
+                            // now the app worked this out and told nobody.
+                            val notCounted = model?.skipped?.size ?: 0
+                            if (notCounted > 0) {
+                                KeyValueRow(
+                                    label = "Fill-ups that did not measure",
+                                    value = notCounted.toString(),
+                                )
+                            }
 
                             OutlinedButton(
                                 onClick = { editing = vehicle },
@@ -199,6 +217,11 @@ private fun VehicleDialog(
             existing?.nominalEfficiency?.displayMpg(1)?.stripTrailingZeros()?.toPlainString() ?: ""
         )
     }
+    var tankText by rememberSaveable {
+        mutableStateOf(
+            existing?.tankSize?.toBigDecimal()?.stripTrailingZeros()?.toPlainString() ?: ""
+        )
+    }
     var isDefault by rememberSaveable { mutableStateOf(existing?.isDefault ?: false) }
     var active by rememberSaveable { mutableStateOf(existing?.active ?: true) }
 
@@ -226,6 +249,16 @@ private fun VehicleDialog(
         mpgText.isBlank() -> null
         mpg == null -> "That is not a number of miles per gallon"
         !mpg.isPositive -> "This has to be more than nothing"
+        else -> null
+    }
+
+    val chosenUnit = FuelUnit.entries.firstOrNull { it.name == unit } ?: FuelUnit.GALLONS
+    val tank: Gallons? = tankText.trim().takeIf { it.isNotEmpty() }
+        ?.let { Gallons.parseOrNull(it) }
+    val tankProblem = when {
+        tankText.isBlank() -> null
+        tank == null -> Strings.VEHICLE_TANK_NOT_A_NUMBER
+        !tank.isPositive -> Strings.VEHICLE_TANK_TOO_SMALL
         else -> null
     }
 
@@ -267,6 +300,15 @@ private fun VehicleDialog(
                     onValueChange = { mpgText = it },
                     supporting = Strings.VEHICLE_STATED_MPG_HELP,
                     problem = mpgProblem,
+                )
+
+                DecimalField(
+                    label = Strings.VEHICLE_TANK_SIZE +
+                        " (" + chosenUnit.shortLabel + ")",
+                    value = tankText,
+                    onValueChange = { tankText = it },
+                    supporting = Strings.VEHICLE_TANK_HELP,
+                    problem = tankProblem,
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,15 +362,14 @@ private fun VehicleDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = labelProblem == null && mpgProblem == null,
+                enabled = labelProblem == null && mpgProblem == null && tankProblem == null,
                 onClick = {
-                    val chosenUnit = FuelUnit.entries.firstOrNull { it.name == unit }
-                        ?: FuelUnit.GALLONS
                     val vehicle = Vehicle(
                         id = existing?.id ?: Ids.newId(),
                         label = trimmed,
                         fuelUnit = chosenUnit,
                         nominalEfficiency = mpg,
+                        tankSize = tank,
                         isDefault = isDefault,
                         active = active,
                     )

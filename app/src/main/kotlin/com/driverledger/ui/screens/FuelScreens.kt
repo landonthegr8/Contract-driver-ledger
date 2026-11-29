@@ -59,6 +59,7 @@ import com.driverledger.ui.PickerField
 import com.driverledger.ui.PlainField
 import com.driverledger.ui.SectionCard
 import com.driverledger.ui.Strings
+import com.driverledger.ui.WarningBanner
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -134,6 +135,14 @@ fun FuelListScreen(
                         )
                     }
                 } else {
+                    // Why a receipt measured nothing. The app has always
+                    // worked this out and, until now, showed it to nobody: a
+                    // driver with three fill-ups and no mpg had no way at all
+                    // to find out that two of them were part fills.
+                    val whyNoMileage = ledger.fuelModels.values
+                        .flatMap { it.skipped }
+                        .associate { it.purchaseId to it.message }
+
                     items(purchases, key = { it.id }) { purchase ->
                         val interval = intervalsByEnd[purchase.id]
                         Card(
@@ -182,6 +191,14 @@ fun FuelListScreen(
                                         label = "Fuel cost a mile",
                                         value = Format.perMile(interval.costPerMile),
                                     )
+                                } else {
+                                    whyNoMileage[purchase.id]?.let { why ->
+                                        Text(
+                                            text = why,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                                 purchase.cleanPaymentLabel?.let {
                                     KeyValueRow(Strings.FIELD_PAYMENT_LABEL, it)
@@ -297,6 +314,21 @@ fun FuelEditScreen(
     }
     val vehicleProblem = if (vehicleId == null) "Choose which vehicle" else null
 
+    // More fuel than the tank holds is almost certainly a typo -- but only
+    // almost. A pump rounds, a tank's real capacity differs from the book
+    // figure, and somebody may genuinely have filled a can as well. So this
+    // warns loudly and does not block: refusing to save a figure the driver
+    // insists on would be the app telling them they are wrong about their own
+    // car.
+    val overTankMessage: String? = run {
+        val car = vehicles.firstOrNull { it.id == vehicleId } ?: return@run null
+        val tank = car.tankSize ?: return@run null
+        val entered = Gallons.parseOrNull(volume) ?: return@run null
+        if (entered <= tank) return@run null
+        Strings.FUEL_OVER_TANK_WARNING + " You have " + car.label +
+            " down as holding " + Format.volume(tank, car.fuelUnit) + "."
+    }
+
     val canSave = loaded && listOf(
         priceProblem, volumeProblem, odometerProblem, totalProblem,
         labelProblem, purchasedAtProblem, vehicleProblem,
@@ -361,6 +393,7 @@ fun FuelEditScreen(
                     onValueChange = { volume = it; dirty = true },
                     problem = volumeProblem,
                 )
+                overTankMessage?.let { WarningBanner(messages = listOf(it)) }
                 DecimalField(
                     label = Strings.FIELD_RECEIPT_TOTAL + " ($)",
                     value = receiptTotal,

@@ -71,6 +71,22 @@ object Format {
         return "$" + rate.toBigDecimal(3).toPlainString() + "/gal"
     }
 
+    /**
+     * `13.2 gal`, or `48 L` for a vehicle set up in litres.
+     *
+     * The unit comes from the vehicle rather than from the value, because the
+     * arithmetic is identical either way and only the label differs — which is
+     * exactly why the label has to be taken from somewhere deliberate rather
+     * than assumed.
+     */
+    fun volume(
+        quantity: com.driverledger.core.money.Gallons?,
+        unit: com.driverledger.core.model.FuelUnit,
+    ): String {
+        if (quantity == null) return Strings.NOT_KNOWN
+        return trim(quantity.toBigDecimal()) + " " + unit.shortLabel
+    }
+
     /** `31.2 mpg` */
     fun mpg(efficiency: com.driverledger.core.money.FuelEfficiency?): String {
         if (efficiency == null) return Strings.NOT_KNOWN

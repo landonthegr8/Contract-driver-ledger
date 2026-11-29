@@ -10,6 +10,7 @@ import com.driverledger.data.DriverLedgerDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,11 +49,11 @@ import java.io.File
  * A phone is still the real test. This is what can be done without one.
  */
 @RunWith(RobolectricTestRunner::class)
-class Migration1To2Test {
+class MigrationTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val name = "migration-1-to-2.db"
+    private val name = "migration-test.db"
 
     private fun file(): File = context.getDatabasePath(name)
 
@@ -81,78 +82,101 @@ class Migration1To2Test {
             .build()
 
     /**
-     * Leaves a version 1 database on disk, holding one trip.
+     * Rebuilds one table without some of its columns, using Room's own DDL.
      *
-     * Room creates the current schema; this then rebuilds `trips` without the
-     * two columns schema 2 added, drops `drive_recordings`, and winds
-     * `user_version` back. The trip is inserted afterwards, so it is written
-     * by a version 1 table exactly as the old build would have written it.
+     * The columns are deleted from the `CREATE TABLE` statement Room itself
+     * generated, which is the whole point: the shape of everything else is
+     * Room's and not something hand-typed here and hand-typed wrong. A pattern
+     * that stops matching fails the test rather than quietly doing nothing.
+     *
+     * The table is empty when this runs, so there is nothing to copy across.
      */
-    private fun writeAVersion1Database() {
+    private fun SQLiteDatabase.rebuildWithout(table: String, columns: List<String>) {
+        val ddl = rawQuery(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            arrayOf(table),
+        ).use { cursor ->
+            assertTrue("Room should have created a $table table", cursor.moveToFirst())
+            cursor.getString(0)
+        }
+
+        val indexDdl = mutableListOf<String>()
+        rawQuery(
+            "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? " +
+                "AND sql IS NOT NULL",
+            arrayOf(table),
+        ).use { cursor ->
+            while (cursor.moveToNext()) indexDdl.add(cursor.getString(0))
+        }
+
+        var older = ddl
+        columns.forEach { column ->
+            // Either a trailing comma or a leading one, so this works wherever
+            // the column sits in the statement.
+            val trailing = Regex("`?" + column + "`?\\s+\\w+\\s*,\\s*")
+            val leading = Regex(",\\s*`?" + column + "`?\\s+\\w+\\s*")
+            val removed = trailing.replace(older, "").let { leading.replace(it, "") }
+            assertTrue(
+                "could not find \"$column\" to remove from Room's DDL: $ddl",
+                removed != older,
+            )
+            older = removed
+        }
+        columns.forEach { column ->
+            assertTrue(
+                "the rebuilt $table must not mention \"$column\": $older",
+                !older.contains(column),
+            )
+        }
+
+        execSQL(older.replaceFirst("`" + table + "`", "`" + table + "_older`"))
+        execSQL("DROP TABLE `" + table + "`")
+        execSQL("ALTER TABLE `" + table + "_older` RENAME TO `" + table + "`")
+        indexDdl.forEach { execSQL(it) }
+    }
+
+    /**
+     * Leaves a database on disk at [version], holding one trip.
+     *
+     * Room creates the current schema; this then takes back out exactly what
+     * each later version added, and winds `user_version` back. The trip is
+     * inserted afterwards, so it is written by the older table exactly as the
+     * older build would have written it.
+     */
+    private fun writeAnOldDatabase(version: Int) {
         // Let Room create everything, so the DDL below is Room's own.
         // Reading the version is what forces the file into existence: Room
         // opens nothing until something asks it to.
         val seeding = room()
         try {
-            assertEquals(2, seeding.openHelper.writableDatabase.version)
+            assertEquals(
+                DriverLedgerDatabase.VERSION,
+                seeding.openHelper.writableDatabase.version,
+            )
         } finally {
             seeding.close()
         }
 
         val raw = SQLiteDatabase.openOrCreateDatabase(file(), null)
         try {
-            val tripsDdl = raw.rawQuery(
-                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'trips'",
-                null,
-            ).use { cursor ->
-                assertTrue("Room should have created a trips table", cursor.moveToFirst())
-                cursor.getString(0)
-            }
-
-            val tripIndexDdl = mutableListOf<String>()
-            raw.rawQuery(
-                "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'trips' " +
-                    "AND sql IS NOT NULL",
-                null,
-            ).use { cursor ->
-                while (cursor.moveToNext()) tripIndexDdl.add(cursor.getString(0))
-            }
-
-            // Take the two schema 2 columns back out of Room's own DDL. If the
-            // shape ever changes so that these patterns stop matching, this
-            // test fails here rather than quietly testing nothing.
-            var olderDdl = tripsDdl
-            listOf("shopping_started_at", "item_count").forEach { column ->
-                val pattern = Regex("`?" + column + "`?\\s+INTEGER\\s*,\\s*")
-                val removed = pattern.replace(olderDdl, "")
-                assertTrue(
-                    "could not find \"$column\" to remove from Room's DDL: $tripsDdl",
-                    removed != olderDdl,
-                )
-                olderDdl = removed
-            }
-            assertTrue(
-                "the rebuilt table must not mention the schema 2 columns: $olderDdl",
-                !olderDdl.contains("shopping_started_at") && !olderDdl.contains("item_count"),
-            )
-
             raw.beginTransaction()
             try {
-                // Fresh database, so trips is empty and there is nothing to
-                // copy across. Build the older table, swap it in, put the
-                // indices back, and take the new table away.
-                raw.execSQL(olderDdl.replaceFirst("`trips`", "`trips_v1`"))
-                raw.execSQL("DROP TABLE `trips`")
-                raw.execSQL("ALTER TABLE `trips_v1` RENAME TO `trips`")
-                tripIndexDdl.forEach { raw.execSQL(it) }
-                raw.execSQL("DROP TABLE IF EXISTS `drive_recordings`")
-                raw.execSQL("PRAGMA user_version = 1")
+                // Undo each version above the one being asked for, newest
+                // first, so the file ends up as that version's build left it.
+                if (version < 3) {
+                    raw.rebuildWithout("vehicles", listOf("tank_milli_units"))
+                }
+                if (version < 2) {
+                    raw.rebuildWithout("trips", listOf("shopping_started_at", "item_count"))
+                    raw.execSQL("DROP TABLE IF EXISTS `drive_recordings`")
+                }
+                raw.execSQL("PRAGMA user_version = " + version)
                 raw.setTransactionSuccessful()
             } finally {
                 raw.endTransaction()
             }
 
-            // One trip, written by the version 1 table.
+            // One trip, written by the older table.
             val row = ContentValues().apply {
                 put("id", oldTripId)
                 put("service_id", "svc-dash")
@@ -176,9 +200,9 @@ class Migration1To2Test {
                 put("created_at", 1_764_000_000_000L)
                 put("updated_at", 1_764_000_000_000L)
             }
-            assertTrue("the version 1 trip should insert", raw.insert("trips", null, row) > 0)
+            assertTrue("the old trip should insert", raw.insert("trips", null, row) > 0)
 
-            assertEquals("the file must now say it is version 1", 1, raw.version)
+            assertEquals("the file must now say which version it is", version, raw.version)
         } finally {
             raw.close()
         }
@@ -186,7 +210,7 @@ class Migration1To2Test {
 
     @Test
     fun `a version 1 database opens, migrates, and keeps the trip it was holding`() = runBlocking {
-        writeAVersion1Database()
+        writeAnOldDatabase(1)
 
         // Opening is the migration. Room runs it, then validates the result
         // against its entities and throws if anything does not match.
@@ -223,8 +247,8 @@ class Migration1To2Test {
             assertNull(trip.itemCount)
 
             assertEquals(
-                "the file should now say it is version 2",
-                2,
+                "the file should now say it is the current version",
+                DriverLedgerDatabase.VERSION,
                 database.openHelper.writableDatabase.version,
             )
         } finally {
@@ -234,7 +258,7 @@ class Migration1To2Test {
 
     @Test
     fun `after migrating, the shopping columns and the recordings table both work`() = runBlocking {
-        writeAVersion1Database()
+        writeAnOldDatabase(1)
 
         val database = room()
         try {
@@ -276,7 +300,7 @@ class Migration1To2Test {
 
     @Test
     fun `the migrated database carries the indices the new table is supposed to have`() {
-        writeAVersion1Database()
+        writeAnOldDatabase(1)
 
         val database = room()
         val found = mutableListOf<String>()
@@ -307,10 +331,10 @@ class Migration1To2Test {
             // The other half of the promise: a driver installing for the first
             // time must end up with exactly what a migrated driver has.
             val freshShape = openAndReadShape()
-            assertEquals(2, freshVersion)
+            assertEquals(DriverLedgerDatabase.VERSION, freshVersion)
 
             clearUp()
-            writeAVersion1Database()
+            writeAnOldDatabase(1)
             val migrated = openAndReadShape()
 
             assertEquals(
@@ -330,6 +354,87 @@ class Migration1To2Test {
             shapeOf(database)
         } finally {
             database.close()
+        }
+    }
+
+    @Test
+    fun `a version 2 database gains the tank column and keeps its vehicles`() = runBlocking {
+        writeAnOldDatabase(2)
+
+        // A vehicle as schema 2 would have written it: no tank column to
+        // write into, because there was none.
+        SQLiteDatabase.openOrCreateDatabase(file(), null).use { raw ->
+            val car = ContentValues().apply {
+                put("id", "veh-1")
+                put("label", "The hatchback")
+                put("fuel_unit", "GALLONS")
+                put("nominal_milli_mpg", 31_000L)
+                put("is_default", 1)
+                put("active", 1)
+            }
+            assertTrue("the version 2 vehicle should insert", raw.insert("vehicles", null, car) > 0)
+            assertEquals(2, raw.version)
+        }
+
+        val database = room()
+        try {
+            val car = requireNotNull(database.vehicles().byId("veh-1")) {
+                "the vehicle written before the upgrade must still be there"
+            }
+            assertEquals("The hatchback", car.label)
+            assertEquals("GALLONS", car.fuelUnit)
+            assertEquals(31_000L, car.nominalMilliMpg)
+            assertTrue(car.isDefault)
+            assertTrue(car.active)
+            assertNull("a car from before the column existed has no tank size", car.tankMilliUnits)
+
+            // And the new column works afterwards.
+            database.vehicles().upsert(car.copy(tankMilliUnits = 18_800L))
+            assertEquals(18_800L, database.vehicles().byId("veh-1")?.tankMilliUnits)
+
+            assertEquals(
+                DriverLedgerDatabase.VERSION,
+                database.openHelper.writableDatabase.version,
+            )
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun `every version the app has ever written migrates to the current one`() = runBlocking {
+        // Not just the newest hop. A driver who skipped a build upgrades
+        // across more than one step at once, and the only way to know that
+        // works is to do it.
+        val shapes = mutableMapOf<Int, Set<String>>()
+        for (version in 1 until DriverLedgerDatabase.VERSION) {
+            clearUp()
+            writeAnOldDatabase(version)
+            val database = room()
+            try {
+                shapes[version] = shapeOf(database)
+                assertEquals(
+                    "version $version should have migrated all the way up",
+                    DriverLedgerDatabase.VERSION,
+                    database.openHelper.writableDatabase.version,
+                )
+                assertNotNull(
+                    "the trip written at version $version must survive",
+                    database.trips().byId(oldTripId),
+                )
+            } finally {
+                database.close()
+            }
+        }
+
+        clearUp()
+        val fresh = openAndReadShape()
+        shapes.forEach { (version, shape) ->
+            assertEquals(
+                "a database upgraded from version $version must match a fresh one",
+                fresh,
+                shape,
+            )
         }
     }
 

@@ -119,10 +119,32 @@ object Strings {
     const val VEHICLE_FUEL_UNIT = "How you buy fuel"
     const val VEHICLE_STATED_MPG = "Miles per gallon you expect"
     const val VEHICLE_STATED_MPG_HELP =
-        "Only used until the app has measured the real figure from two fill-ups. " +
-            "Leave it blank if you would rather wait for the measured one."
+        "The factory figure is a good starting point if you know it — but use the " +
+            "city number, not the combined or highway one. Delivery work is city " +
+            "driving, and the highway figure would flatter your costs from day one.\n\n" +
+            "Only used until the app has measured the real figure from two of your own " +
+            "fill-ups. Leave it blank if you would rather wait for the measured one."
+    const val VEHICLE_TANK_SIZE = "Size of the fuel tank"
+    const val VEHICLE_TANK_HELP =
+        "Optional, and it does not change any cost: what a mile costs you is the " +
+            "price of a gallon divided by your miles per gallon, and the size of the " +
+            "tank is in neither.\n\n" +
+            "What it does is catch a typo. If your tank holds 18.8 and a fill-up says " +
+            "88, or 1.88, one of the numbers is wrong — and a mis-typed quantity is " +
+            "the one mistake in this app that gives you a confidently wrong answer " +
+            "instead of a missing one. It would multiply or divide your fuel cost on " +
+            "every trip by ten and nothing on screen would look odd.\n\n" +
+            "Leave it blank and everything still works. The app also checks for an " +
+            "economy no car gets, which catches the same typo a fill-up later."
+    const val VEHICLE_TANK_TOO_SMALL = "A tank has to hold more than nothing"
+    const val VEHICLE_TANK_NOT_A_NUMBER = "That is not an amount of fuel"
     const val VEHICLE_MEASURED_MPG = "Measured from your fill-ups"
     const val VEHICLE_NOT_MEASURED_YET = "Not yet — needs two fill-ups"
+    const val VEHICLE_TANK_UNKNOWN = "Not recorded"
+    const val FUEL_NO_MILEAGE_HEADING = "Why this one did not measure"
+    const val FUEL_OVER_TANK_WARNING =
+        "That is more than the tank holds. Check the quantity against the pump — a " +
+            "mis-typed quantity throws your fuel cost out on every trip."
     const val VEHICLE_IS_DEFAULT = "Chosen by default on a new record"
     const val VEHICLE_DEFAULT_LABEL = "Use this one by default"
     const val VEHICLE_DEFAULT_HELP =

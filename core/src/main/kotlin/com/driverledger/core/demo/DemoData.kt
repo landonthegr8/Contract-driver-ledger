@@ -60,6 +60,9 @@ object DemoData {
         id = "veh-1",
         label = "The hatchback",
         nominalEfficiency = FuelEfficiency.fromBigDecimal(BigDecimal("31.0")),
+        // Known, so the sample exercises the check that a fill-up bigger than
+        // the tank is a typo. The three fill-ups below are all well inside it.
+        tankSize = Gallons.parse("13.2"),
         isDefault = true,
     )
 

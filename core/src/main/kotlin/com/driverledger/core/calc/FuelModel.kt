@@ -106,7 +106,48 @@ class FuelModel internal constructor(
 
             /** The odometer did not move between two fill-ups. */
             NO_DISTANCE,
+
+            /**
+             * More fuel went in than the tank holds, so one of the numbers is
+             * wrong. Only possible when the driver recorded the tank's size.
+             */
+            VOLUME_EXCEEDS_TANK,
+
+            /**
+             * The economy this interval implies is not a figure any car gets,
+             * so the volume or the odometer was mis-typed.
+             *
+             * This is the one that matters most, because the alternative is
+             * not a missing figure but a confidently wrong one: a volume typed
+             * with the decimal point in the wrong place multiplies the measured
+             * economy by ten and divides the fuel cost of every trip by ten,
+             * and nothing on the screen would look amiss.
+             */
+            IMPLAUSIBLE_ECONOMY,
         }
+
+        /** What to tell the driver, in words they can act on. */
+        val message: String
+            get() = when (reason) {
+                Reason.NO_PRECEDING_FILL ->
+                    "No mileage from this one: it is the first fill-up for this vehicle, " +
+                        "so there is no distance behind it yet. The next one will measure."
+                Reason.PART_FILL ->
+                    "No mileage from this one: measuring needs a full tank at both ends."
+                Reason.ODOMETER_WENT_BACKWARDS ->
+                    "No mileage from this one: the odometer reading is lower than the " +
+                        "one before it. Check the reading."
+                Reason.NO_DISTANCE ->
+                    "No mileage from this one: the odometer did not move since the last " +
+                        "fill-up."
+                Reason.VOLUME_EXCEEDS_TANK ->
+                    "More fuel than the tank holds. Check the quantity on the receipt " +
+                        "against the pump."
+                Reason.IMPLAUSIBLE_ECONOMY ->
+                    "Not counted: this works out to an economy no car gets, so the " +
+                        "quantity or the odometer is probably mis-typed. Check them and " +
+                        "this will start counting."
+            }
     }
 
     /** The fuel cost per mile that applies at [moment]. */
@@ -210,9 +251,25 @@ class FuelModel internal constructor(
                     skipped.add(SkippedPurchase(current.id, SkippedPurchase.Reason.NO_DISTANCE))
                     continue
                 }
+                // More fuel than the tank holds is not a fill-up, it is a
+                // typo, and the figure it would produce is wrong rather than
+                // missing. Only checkable when the tank's size is known.
+                val tank = vehicle.tankSize
+                if (tank != null && current.volume > tank) {
+                    skipped.add(
+                        SkippedPurchase(current.id, SkippedPurchase.Reason.VOLUME_EXCEEDS_TANK)
+                    )
+                    continue
+                }
                 val efficiency = FuelEfficiency.measured(distance, current.volume)
                 if (efficiency == null) {
                     skipped.add(SkippedPurchase(current.id, SkippedPurchase.Reason.NO_DISTANCE))
+                    continue
+                }
+                if (!isPlausible(efficiency)) {
+                    skipped.add(
+                        SkippedPurchase(current.id, SkippedPurchase.Reason.IMPLAUSIBLE_ECONOMY)
+                    )
                     continue
                 }
                 val costPerMile = efficiency.fuelCostPerMile(current.pricePerUnit)
@@ -253,6 +310,27 @@ class FuelModel internal constructor(
          * number the vehicle never achieved; totalling the miles and the
          * gallons gives the real figure. See `docs/CALCULATIONS.md`.
          */
+        /**
+         * The range outside which a measured economy is certainly a typo.
+         *
+         * Deliberately wide. The job is to catch an error of a factor of ten --
+         * a decimal point in the wrong place, the commonest way a fill-up is
+         * mis-typed -- and nothing else. A thirty-mile-a-gallon car mis-typed
+         * by ten reads as 3 or as 300, and both are caught. A heavily loaded
+         * truck crawling in traffic can genuinely manage 8, and no judgement is
+         * passed on it.
+         *
+         * Narrowing these would start throwing away real fill-ups from real
+         * cars, which is a worse fault than letting an unusual one through.
+         */
+        private val LEAST_PLAUSIBLE_MPG: FuelEfficiency =
+            FuelEfficiency.ofMilliMpg(4_000L)
+        private val MOST_PLAUSIBLE_MPG: FuelEfficiency =
+            FuelEfficiency.ofMilliMpg(120_000L)
+
+        private fun isPlausible(efficiency: FuelEfficiency): Boolean =
+            efficiency >= LEAST_PLAUSIBLE_MPG && efficiency <= MOST_PLAUSIBLE_MPG
+
         private fun rollingEfficiency(intervals: List<TankInterval>): FuelEfficiency? {
             if (intervals.isEmpty()) return null
             val totalDistance = Miles.sum(intervals.map { it.distance })

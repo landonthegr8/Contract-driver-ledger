@@ -131,6 +131,7 @@ fun VehicleEntity.toModel(): Vehicle = readingRecord("vehicle", id) {
         label = label,
         fuelUnit = readEnum(FuelUnit.entries.toTypedArray(), fuelUnit, "fuel unit", id),
         nominalEfficiency = nominalMilliMpg?.let(FuelEfficiency::ofMilliMpg),
+        tankSize = tankMilliUnits?.let(Gallons::ofMilliGallons),
         isDefault = isDefault,
         active = active,
     )
@@ -240,6 +241,7 @@ fun Vehicle.toEntity(): VehicleEntity = VehicleEntity(
     label = label,
     fuelUnit = fuelUnit.name,
     nominalMilliMpg = nominalEfficiency?.milliMilesPerGallon,
+    tankMilliUnits = tankSize?.milliGallons,
     isDefault = isDefault,
     active = active,
 )

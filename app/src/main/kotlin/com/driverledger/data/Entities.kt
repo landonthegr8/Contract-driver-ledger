@@ -137,6 +137,12 @@ data class VehicleEntity(
     @ColumnInfo(name = "fuel_unit") val fuelUnit: String,
     /** Thousandths of a mile per gallon, as stated by the driver. */
     @ColumnInfo(name = "nominal_milli_mpg") val nominalMilliMpg: Long?,
+    /**
+     * Thousandths of a gallon or litre the tank holds. Added in schema 3 as
+     * nullable, so every vehicle written by an earlier schema is still valid
+     * and reads back as "not known", which for most drivers it is.
+     */
+    @ColumnInfo(name = "tank_milli_units") val tankMilliUnits: Long? = null,
     @ColumnInfo(name = "is_default") val isDefault: Boolean,
     val active: Boolean,
 )

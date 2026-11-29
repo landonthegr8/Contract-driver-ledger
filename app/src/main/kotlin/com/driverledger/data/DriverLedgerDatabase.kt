@@ -50,7 +50,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 2
+        const val VERSION: Int = 3
         const val NAME: String = "driverledger.db"
 
         /**
@@ -112,6 +112,25 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration 2 to 3: how much the tank holds.
+         *
+         * One nullable column. Nothing existing is altered, renamed or
+         * dropped, and a vehicle written by schema 2 reads back with the tank
+         * size not known -- which for most drivers it will stay.
+         *
+         * The column earns the upgrade because a volume larger than the tank
+         * is a typo, and a mis-typed volume is the one error in this app that
+         * produces a confidently wrong answer rather than a missing one: it
+         * multiplies or divides the measured economy, and so the fuel cost of
+         * every trip, by a factor of ten.
+         */
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vehicles ADD COLUMN tank_milli_units INTEGER")
+            }
+        }
+
+        /**
          * Migrations from every earlier version, in order.
          *
          * A missing migration must fail loudly on a developer's machine rather
@@ -119,7 +138,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
          * destructive fallback below.
          */
         val MIGRATIONS: Array<androidx.room.migration.Migration> =
-            arrayOf(MIGRATION_1_2)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         fun build(context: Context): DriverLedgerDatabase =
             Room.databaseBuilder(context, DriverLedgerDatabase::class.java, NAME)
