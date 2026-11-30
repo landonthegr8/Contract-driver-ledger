@@ -220,13 +220,13 @@ class ShiftRecordingWriteTest {
         // has no leg and no trip, and must never turn up as one.
         assertEquals(1, repository.measuredLegs("t1").size)
         assertEquals(
+            "a shift id is not a trip id",
             emptyMap<String, Miles>(),
             repository.measuredLegs(shiftId),
-            "a shift id is not a trip id",
         )
         assertNull(
-            database.driveRecordings().openShiftRecording(shiftId)?.leg,
             "the running row carries no leg",
+            database.driveRecordings().openShiftRecording(shiftId)?.leg,
         )
     }
 
