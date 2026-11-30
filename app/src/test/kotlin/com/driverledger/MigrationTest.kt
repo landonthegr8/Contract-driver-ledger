@@ -129,7 +129,17 @@ class MigrationTest {
             )
         }
 
-        execSQL(older.replaceFirst("`" + table + "`", "`" + table + "_older`"))
+        // Whatever the stored statement calls the table -- backticked,
+        // double-quoted, bracketed or bare -- replace that whole token.
+        val renamed = older.replaceFirst(
+            Regex("^\\s*CREATE TABLE\\s+(?:IF NOT EXISTS\\s+)?\\S+"),
+            "CREATE TABLE `" + table + "_older`",
+        )
+        assertTrue(
+            "could not find the table name to rename in: $older",
+            renamed != older,
+        )
+        execSQL(renamed)
         execSQL("DROP TABLE `" + table + "`")
         execSQL("ALTER TABLE `" + table + "_older` RENAME TO `" + table + "`")
         indexDdl.forEach { execSQL(it) }
@@ -161,11 +171,23 @@ class MigrationTest {
         try {
             raw.beginTransaction()
             try {
-                // Undo each version above the one being asked for, newest
-                // first, so the file ends up as that version's build left it.
-                if (version < 5) {
-                    raw.rebuildWithout("trips", listOf("offered_seconds"))
+                // Everything to undo, gathered per table BEFORE anything is
+                // rebuilt, so each table is rebuilt exactly once.
+                //
+                // Rebuilding one twice does not work: ALTER TABLE ... RENAME
+                // makes SQLite rewrite the stored CREATE statement, including
+                // how it quotes the table's name, so the second pass could not
+                // find the name it was looking for. That cost a CI run, and
+                // doing it in one pass removes the possibility rather than
+                // papering over it.
+                val tripColumns = buildList {
+                    if (version < 5) add("offered_seconds")
+                    if (version < 2) {
+                        add("shopping_started_at")
+                        add("item_count")
+                    }
                 }
+                if (tripColumns.isNotEmpty()) raw.rebuildWithout("trips", tripColumns)
                 if (version < 4) {
                     raw.rebuildWithout("shifts", listOf("unassigned_milli_miles"))
                 }
@@ -173,7 +195,6 @@ class MigrationTest {
                     raw.rebuildWithout("vehicles", listOf("tank_milli_units"))
                 }
                 if (version < 2) {
-                    raw.rebuildWithout("trips", listOf("shopping_started_at", "item_count"))
                     raw.execSQL("DROP TABLE IF EXISTS `drive_recordings`")
                 }
                 raw.execSQL("PRAGMA user_version = " + version)
