@@ -232,5 +232,15 @@ data class DriveRecordingEntity(
     @ColumnInfo(name = "leg") val leg: String? = null,
     @ColumnInfo(name = "shift_id") val shiftId: String? = null,
 
+    /**
+     * What the driver said the distance really was, in thousandths of a mile.
+     *
+     * Added in schema 7, and null on everything except a run taken purely to
+     * check the measuring. One figure the phone worked out, one the car did,
+     * and the ratio between them is the only evidence that exists about
+     * whether this app's mileage means anything. Nothing is costed from it.
+     */
+    @ColumnInfo(name = "reference_milli_miles") val referenceMilliMiles: Long? = null,
+
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )

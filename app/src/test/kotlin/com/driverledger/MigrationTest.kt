@@ -189,6 +189,11 @@ class MigrationTest {
                     }
                 }
                 if (tripColumns.isNotEmpty()) raw.rebuildWithout("trips", tripColumns)
+                if (version in 2 until 7) {
+                    // The table itself only exists from schema 2, so before
+                    // that there is nothing to take a column off.
+                    raw.rebuildWithout("drive_recordings", listOf("reference_milli_miles"))
+                }
                 if (version < 4) {
                     raw.rebuildWithout("shifts", listOf("unassigned_milli_miles"))
                 }

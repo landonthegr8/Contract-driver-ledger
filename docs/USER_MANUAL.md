@@ -262,6 +262,37 @@ waiting for an offer. With one, your hourly rate is earnings over time you were
 actually working — a lower number, and the true one. Every screen says which
 basis it used.
 
+## Checking the mileage measuring
+
+**Setup → Check the mileage measuring.** Drive somewhere you can read a real
+figure off the car, with this running, then put that figure in.
+
+This is the only way to find out whether the miles the app measures mean
+anything. Everything else about the measuring is tested — the arithmetic
+against independently worked-out distances, the filtering against made-up
+position data — and none of it says whether it reads like a real road.
+
+Nothing here touches your records. A check belongs to no trip and no shift and
+never appears in any mileage total.
+
+Three things worth knowing before you read the result:
+
+- **Use a long drive.** The same hundred feet of error is a fifth of half a
+  mile and nothing at all of twenty miles. A short hop will tell you the app is
+  terrible when it isn't. Ten miles or more is worth something.
+- **Reading short is expected.** A curved road measured as a series of straight
+  lines comes out short, and positions that look like noise are thrown away
+  rather than counted, which comes out shorter still. A few per cent under is
+  the design working.
+- **Reading long is the problem.** It means movement is being counted that did
+  not happen, which would pad your mileage deduction with distance you never
+  drove. That's the direction that gets a person in trouble rather than merely
+  out of pocket, and it's why this screen exists.
+
+When there are several checks the app totals both sides rather than averaging
+the percentages, so one short hop can't drag the overall figure around. Same
+reasoning as the fuel economy.
+
 ## Your vehicles
 
 **Setup → Your vehicles.** Add a car, rename one, correct its expected fuel

@@ -284,6 +284,19 @@ interface DriveRecordingDao {
     @Query("DELETE FROM drive_recordings WHERE shift_id = :shiftId AND trip_id IS NULL")
     suspend fun clearShiftRecording(shiftId: String)
 
+    /**
+     * Runs taken purely to check the measuring: attached to no trip and no
+     * shift, which is what tells them apart from a shift's running tally.
+     */
+    @Query(
+        "SELECT * FROM drive_recordings WHERE trip_id IS NULL AND shift_id IS NULL " +
+            "ORDER BY started_at DESC"
+    )
+    fun observeChecks(): Flow<List<DriveRecordingEntity>>
+
+    @Query("DELETE FROM drive_recordings WHERE id = :id AND trip_id IS NULL AND shift_id IS NULL")
+    suspend fun deleteCheck(id: String)
+
     @Query("DELETE FROM drive_recordings")
     suspend fun deleteEverything()
 }

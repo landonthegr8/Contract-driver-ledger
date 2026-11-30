@@ -17,7 +17,14 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** What a recording in progress looks like to the rest of the app. */
 data class RecordingState(
-    val leg: DriveLeg,
+    /**
+     * Which drive of a trip this is, or null when it is not part of one.
+     *
+     * Null is a real case, not a missing value: a run taken purely to check
+     * the measuring against an odometer belongs to no trip and no leg, and
+     * that is the whole point of it.
+     */
+    val leg: DriveLeg?,
     val tripId: String?,
     val startedAtMillis: Long,
     val measurement: DriveMeasurement,
@@ -100,7 +107,7 @@ object DriveRecorder {
      * background needs ACCESS_BACKGROUND_LOCATION, which this app does not ask
      * for and does not need.
      */
-    fun start(context: Context, leg: DriveLeg, tripId: String?): String? {
+    fun start(context: Context, leg: DriveLeg?, tripId: String?): String? {
         blockedReason(context)?.let { return it }
         if (isRecording) return "A drive is already being recorded."
 

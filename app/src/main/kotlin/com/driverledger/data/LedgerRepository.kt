@@ -15,6 +15,7 @@ import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
 import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.track.DriveMeasurement
+import com.driverledger.core.track.MeasurementCheck
 import com.driverledger.core.track.ShiftRecording
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
@@ -670,6 +671,70 @@ class LedgerRepository(
             }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, legs) -> legs.toSet() }
+
+    // ---- checking the measuring --------------------------------------------
+
+    /**
+     * Writes down one comparison of the phone against the odometer.
+     *
+     * Attached to no trip and no shift, which is what keeps it out of every
+     * figure in the app: a check is not a journey the driver was paid for and
+     * must never turn up in a mileage total.
+     */
+    suspend fun saveMeasurementCheck(
+        measurement: DriveMeasurement,
+        actual: Miles,
+        startedAtMillis: Long,
+    ): WriteOutcome = write("measuring check") {
+        if (!actual.isPositive) {
+            return@write WriteOutcome.Refused(
+                "Put in what your trip meter said, or there is nothing to compare against."
+            )
+        }
+        val stamp = clock().toEpochMilli()
+        val row = DriveRecordingEntity(
+            id = newId(),
+            startedAt = measurement.firstAtMillis ?: startedAtMillis,
+            endedAt = measurement.lastAtMillis ?: stamp,
+            milliMiles = measurement.miles.milliMiles,
+            countedFixes = measurement.countedFixes,
+            discardedFixes = measurement.discardedFixes,
+            doubtful = measurement.isDoubtful,
+            tripId = null,
+            leg = null,
+            shiftId = null,
+            referenceMilliMiles = actual.milliMiles,
+            createdAt = stamp,
+        )
+        database.driveRecordings().upsert(row)
+
+        val check = MeasurementCheck(measured = measurement.miles, actual = actual)
+        WriteOutcome.Saved(
+            "Saved: the phone read " + check.percentOut.toPlainString() + "% against your " +
+                "own figure.",
+            undo = {
+                write("measuring check") {
+                    database.driveRecordings().deleteCheck(row.id)
+                    WriteOutcome.Saved("Check removed.")
+                }
+            },
+        )
+    }
+
+    /** Every comparison recorded so far, newest first. */
+    fun observeMeasurementChecks(): Flow<List<MeasurementCheck>> =
+        database.driveRecordings().observeChecks()
+            .map { rows ->
+                rows.mapNotNull { row ->
+                    val actual = row.referenceMilliMiles ?: return@mapNotNull null
+                    if (actual <= 0L) return@mapNotNull null
+                    MeasurementCheck(
+                        measured = Miles.ofMilliMiles(row.milliMiles),
+                        actual = Miles.ofMilliMiles(actual),
+                    )
+                }
+            }
+            .catch { emit(emptyList()) }
 
     // ---- recording a whole shift -------------------------------------------
 

@@ -30,6 +30,7 @@ import com.driverledger.ui.screens.DashboardScreen
 import com.driverledger.ui.screens.DataScreen
 import com.driverledger.ui.screens.FuelEditScreen
 import com.driverledger.ui.screens.FuelListScreen
+import com.driverledger.ui.screens.MeasuringCheckScreen
 import com.driverledger.ui.screens.RecordsScreen
 import com.driverledger.ui.screens.ServicesScreen
 import com.driverledger.ui.screens.SetupScreen
@@ -49,6 +50,7 @@ object Routes {
     const val FUEL_EDIT = "fuel/edit"
     const val SERVICES = "services"
     const val VEHICLES = "vehicles"
+    const val MEASURING_CHECK = "measuring-check"
     const val COSTS = "costs"
     const val DATA = "data"
 
@@ -153,6 +155,7 @@ fun DriverLedgerApp(repository: LedgerRepository) {
                 SetupScreen(
                     onOpenServices = { navController.navigate(Routes.SERVICES) },
                     onOpenVehicles = { navController.navigate(Routes.VEHICLES) },
+                    onOpenMeasuringCheck = { navController.navigate(Routes.MEASURING_CHECK) },
                     onOpenCosts = { navController.navigate(Routes.COSTS) },
                     onOpenData = { navController.navigate(Routes.DATA) },
                 )
@@ -204,6 +207,14 @@ fun DriverLedgerApp(repository: LedgerRepository) {
 
             composable(Routes.VEHICLES) {
                 VehiclesScreen(
+                    repository = repository,
+                    snackbarHostState = snackbarHostState,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.MEASURING_CHECK) {
+                MeasuringCheckScreen(
                     repository = repository,
                     snackbarHostState = snackbarHostState,
                     onBack = { navController.popBackStack() },

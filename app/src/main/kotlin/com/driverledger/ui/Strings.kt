@@ -245,6 +245,44 @@ object Strings {
     const val FIELD_COMPLETED_AT = "When you finished"
     const val OPTIONAL_HINT = "Leave blank if you do not know yet"
     const val STILL_NEEDED = "Still needed:"
+    // --- checking the measuring ---
+    const val CHECK_TITLE = "Check the mileage measuring"
+    const val CHECK_INTRO =
+        "Drive somewhere you can read a real figure off the car, with this running, " +
+            "and then put that figure in. It is the only way to find out whether the " +
+            "miles this app measures mean anything."
+    const val CHECK_HELP =
+        "This records nothing against your work. It is attached to no trip and no " +
+            "shift, it never appears in a mileage total, and you can delete any of it.\n\n" +
+            "USE A LONG DRIVE. The same hundred feet of error is a fifth of half a mile " +
+            "and nothing at all of twenty miles, so a short hop will tell you the app is " +
+            "terrible when it is not. Ten miles or more is worth something.\n\n" +
+            "READING SHORT IS EXPECTED. A curved road measured as a series of straight " +
+            "lines comes out short, and positions that look like noise are thrown away " +
+            "rather than counted, which comes out shorter still. A few per cent under is " +
+            "the design working as intended.\n\n" +
+            "READING LONG IS THE PROBLEM. It means movement is being counted that did " +
+            "not happen, which would inflate your mileage deduction with distance you " +
+            "never drove. That is the direction that gets a person in trouble rather " +
+            "than merely out of pocket, and it is the reason this screen exists."
+    const val CHECK_START = "Start measuring"
+    const val CHECK_STOP = "Stop"
+    const val CHECK_MEASURED = "The phone made it"
+    const val CHECK_ACTUAL = "What the car said"
+    const val CHECK_ACTUAL_HINT = "Trip meter or odometer, in miles"
+    const val CHECK_SAVE = "Save this check"
+    const val CHECK_NONE_YET = "No checks yet"
+    const val CHECK_NONE_YET_BODY =
+        "Until somebody drives with this and writes down what the car said, nobody " +
+            "knows whether the measuring is any good — including the app."
+    const val CHECK_OVERALL = "Across every check"
+    const val CHECK_READS_SHORT = "reads short"
+    const val CHECK_READS_LONG = "reads LONG — tell me about this"
+    const val CHECK_EXACT = "exact"
+    const val CHECK_CONCERNING =
+        "Worth looking at. Short by more than a tenth costs you real deduction over a " +
+            "year; anything over at all is counting movement that did not happen."
+
     // --- terminating a job part way through ---
     const val TERMINATE_SECTION = "If the job falls apart"
     const val TERMINATE_HELP =

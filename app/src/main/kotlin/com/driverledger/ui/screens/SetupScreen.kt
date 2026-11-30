@@ -30,6 +30,7 @@ import com.driverledger.ui.Strings
 fun SetupScreen(
     onOpenServices: () -> Unit,
     onOpenVehicles: () -> Unit,
+    onOpenMeasuringCheck: () -> Unit,
     onOpenCosts: () -> Unit,
     onOpenData: () -> Unit,
 ) {
@@ -60,6 +61,20 @@ fun SetupScreen(
                 )
                 OutlinedButton(onClick = onOpenVehicles, modifier = Modifier.fillMaxWidth()) {
                     Text(Strings.VEHICLES_TITLE)
+                }
+            }
+
+            SectionCard(title = Strings.CHECK_TITLE) {
+                Text(
+                    text = Strings.CHECK_INTRO,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onOpenMeasuringCheck,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(Strings.CHECK_TITLE)
                 }
             }
 

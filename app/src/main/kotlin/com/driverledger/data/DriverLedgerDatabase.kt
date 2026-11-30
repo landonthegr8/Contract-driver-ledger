@@ -50,7 +50,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 6
+        const val VERSION: Int = 7
         const val NAME: String = "driverledger.db"
 
         /**
@@ -170,6 +170,20 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration 6 to 7: what the odometer said.
+         *
+         * One nullable column on drive_recordings, for holding the phone's
+         * measuring against the car's own figure. Null on everything else.
+         */
+        private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE drive_recordings ADD COLUMN reference_milli_miles INTEGER"
+                )
+            }
+        }
+
+        /**
          * Migrations from every earlier version, in order.
          *
          * A missing migration must fail loudly on a developer's machine rather
@@ -183,6 +197,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
                 MIGRATION_3_4,
                 MIGRATION_4_5,
                 MIGRATION_5_6,
+                MIGRATION_6_7,
             )
 
         fun build(context: Context): DriverLedgerDatabase =

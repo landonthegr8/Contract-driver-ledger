@@ -118,7 +118,8 @@ fun DriveRecordingPanel(
         if (live != null) {
             val measurement = live.measurement
             KeyValueRow(
-                label = Strings.RECORDING_NOW + ": " + legLabel(live.leg),
+                label = Strings.RECORDING_NOW +
+                    (live.leg?.let { ": " + legLabel(it) } ?: ""),
                 value = if (measurement.countedFixes == 0) {
                     Strings.RECORDING_WAITING
                 } else {
@@ -176,8 +177,11 @@ fun DriveRecordingPanel(
         }
     }
 
-    val measured = finished
+    // Null only for a run that belongs to no trip, which this panel never
+    // starts -- the measuring check has its own screen for that.
+    val measured = finished?.takeIf { it.leg != null }
     if (measured != null) {
+        val leg = measured.leg!!
         val measurement = measured.measurement
         val details = buildList {
             add(
@@ -190,7 +194,7 @@ fun DriveRecordingPanel(
             if (measurement.isDoubtful) add(Strings.MEASURED_DOUBTFUL)
             add(
                 "Keeping it puts ${Format.miles(measurement.miles)} in the " +
-                    "\"${legLabel(measured.leg)}\" box, where you can still change it " +
+                    "\"${legLabel(leg)}\" box, where you can still change it " +
                     "before saving. The app remembers that this figure was measured " +
                     "rather than typed, and says so in your spreadsheet."
             )
@@ -200,19 +204,19 @@ fun DriveRecordingPanel(
         ConfirmDialog(
             title = Strings.MEASURED_TITLE,
             body = "${Format.miles(measurement.miles)} on the drive " +
-                legLabel(measured.leg).lowercase() + ".",
+                legLabel(leg).lowercase() + ".",
             details = details,
             confirmLabel = Strings.USE_THIS_FIGURE,
             dismissLabel = Strings.DISCARD_FIGURE,
             onConfirm = {
                 finished = null
-                onMeasured(measured.leg, measurement.miles)
+                onMeasured(leg, measurement.miles)
                 scope.launch {
                     report(
                         snackbarHostState,
                         repository.recordMeasuredDrive(
                             tripId = tripId,
-                            leg = measured.leg.name,
+                            leg = leg.name,
                             measurement = measurement,
                             startedAtMillis = measured.startedAtMillis,
                             shiftId = shiftId,
