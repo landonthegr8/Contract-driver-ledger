@@ -36,7 +36,7 @@ check("all expected sheets present and in order", wb.sheetnames == expected, str
 ws = wb["Trips"]
 print(f"\nTrips: dims={ws.dimensions} max_row={ws.max_row} max_col={ws.max_column}")
 headers = [c.value for c in ws[1]]
-check("Trips has 46 columns", ws.max_column == 46, str(ws.max_column))
+check("Trips has 50 columns", ws.max_column == 50, str(ws.max_column))
 check("Trips has 13 data rows + header", ws.max_row == 14, str(ws.max_row))
 check("header row is bold", ws["A1"].font.bold is True)
 check("panes frozen below header", ws.freeze_panes == "A2", str(ws.freeze_panes))
@@ -47,7 +47,9 @@ for name in ["Trip id","Service","Status","Offered pay","Gross earnings",
              "All miles driven","Unpaid share of miles",
              "Fuel cost","Net profit","Net margin","Standing charge share","Warnings",
              "Walked into store at","Minutes in store","Items","Seconds per item",
-             "Pay per item","Mileage measured by phone"]:
+             "Pay per item","Mileage measured by phone",
+             "Offer-stated minutes","Minutes over the offer's claim",
+             "Hourly the offer implied","Hourly it really paid"]:
     check(f'column "{name}" exists', name in headers)
 
 idx = {h: i+1 for i, h in enumerate(headers) if h}
@@ -189,6 +191,33 @@ if shop_rows:
     check("its measured legs are named",
           v("Mileage measured by phone") == "To the pickup; To the customer",
           repr(v("Mileage measured by phone")))
+
+# The offer's second claim. trip-9 is the shop order: billed at 20 minutes,
+# took 34. Nothing is costed from any of this, which is checked below.
+claimed = [(ws.cell(row=r, column=idx["Trip id"]).value,
+            ws.cell(row=r, column=idx["Offer-stated minutes"]).value,
+            ws.cell(row=r, column=idx["Minutes over the offer's claim"]).value,
+            ws.cell(row=r, column=idx["Hourly the offer implied"]).value,
+            ws.cell(row=r, column=idx["Hourly it really paid"]).value)
+           for r in range(2, ws.max_row+1)]
+with_claim = [c for c in claimed if c[1] is not None]
+check("exactly one trip recorded what the offer claimed about time",
+      len(with_claim) == 1, str([c[0] for c in with_claim]))
+if with_claim:
+    tid, mins, over, implied, real = with_claim[0]
+    check("it is the shop order", tid == "trip-9", str(tid))
+    check("the offer claimed 20 minutes", mins == 20, str(mins))
+    check("it ran 14 minutes over", over == 14, str(over))
+    # The offer was $8.00 for a job it billed at 20 minutes: $24.00 an hour.
+    # It paid $12.00 in the end, over the 34 minutes it really took: $21.18.
+    check("the offer implied $24.00 an hour", abs(implied - 24.00) < 0.005, str(implied))
+    check("it really paid $21.18 an hour", abs(real - 21.18) < 0.005, str(real))
+    check("the claim flattered the job", real < implied, f"{real} vs {implied}")
+# A trip whose offer said nothing about time must leave all four blank rather
+# than guessing at any of them.
+silent = [c for c in claimed if c[1] is None]
+check("an offer that claimed no time leaves every one of those columns blank",
+      all(c[2] is None and c[3] is None for c in silent), str(silent[:2]))
 
 measured = [ws.cell(row=r, column=idx["Mileage measured by phone"]).value
             for r in range(2, ws.max_row+1)]

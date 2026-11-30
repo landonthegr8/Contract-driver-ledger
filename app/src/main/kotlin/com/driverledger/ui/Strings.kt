@@ -92,6 +92,19 @@ object Strings {
     const val FIELD_STATUS = "What happened"
     const val FIELD_OFFERED_PAY = "Pay offered"
     const val FIELD_OFFERED_MILES = "Miles the offer claimed"
+    const val FIELD_OFFERED_MINUTES = "Minutes the offer claimed"
+    const val OFFERED_MINUTES_SHORT = "Leave blank if it did not say"
+    const val OFFERED_MINUTES_HELP =
+        "The second thing an offer claims, after the money: how long it says the job " +
+            "will take.\n\n" +
+            "It is worth writing down because it is often badly wrong, and in one " +
+            "direction. A batch of twenty-five parcels billed as an hour and three " +
+            "quarters that takes you three hours is not a rounding error — whatever it " +
+            "paid, your real rate is 58% of the one the offer implied.\n\n" +
+            "Nothing is costed from this and no total is built on it. It is kept so the " +
+            "claim can be held against what actually happened, the same way the offer's " +
+            "mileage already is. Your spreadsheet shows both, side by side, along with " +
+            "the hourly rate the offer implied and the one you really got."
     const val FIELD_BASE_PAY = "Base pay received"
     const val FIELD_TIPS = "Tip"
     const val FIELD_INCENTIVES = "Bonus or promotion"

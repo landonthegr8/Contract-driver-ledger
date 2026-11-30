@@ -41,6 +41,12 @@ data class TripEntity(
     @ColumnInfo(name = "offered_at") val offeredAt: Long,
     @ColumnInfo(name = "offered_pay_cents") val offeredPayCents: Long,
     @ColumnInfo(name = "offered_milli_miles") val offeredMilliMiles: Long?,
+    /**
+     * How long the platform claimed the job would take, in seconds. Added in
+     * schema 5 as nullable: a trip written earlier never recorded the claim,
+     * which is different from a platform that made none.
+     */
+    @ColumnInfo(name = "offered_seconds") val offeredSeconds: Long? = null,
 
     @ColumnInfo(name = "accepted_at") val acceptedAt: Long?,
     /**

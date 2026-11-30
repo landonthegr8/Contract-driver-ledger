@@ -50,7 +50,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 4
+        const val VERSION: Int = 5
         const val NAME: String = "driverledger.db"
 
         /**
@@ -143,6 +143,20 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration 4 to 5: the time the offer claimed.
+         *
+         * One nullable column on trips. The app has always recorded what an
+         * offer claimed about distance and held it against reality; it never
+         * recorded what the offer claimed about time, so that half could not
+         * be checked at all.
+         */
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN offered_seconds INTEGER")
+            }
+        }
+
+        /**
          * Migrations from every earlier version, in order.
          *
          * A missing migration must fail loudly on a developer's machine rather
@@ -150,7 +164,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
          * destructive fallback below.
          */
         val MIGRATIONS: Array<androidx.room.migration.Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun build(context: Context): DriverLedgerDatabase =
             Room.databaseBuilder(context, DriverLedgerDatabase::class.java, NAME)

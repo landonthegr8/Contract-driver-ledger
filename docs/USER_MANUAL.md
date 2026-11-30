@@ -81,6 +81,20 @@ costs nothing, but it still counts towards your acceptance rate.
 - **Bonus or promotion** — peak pay, challenges, and the rest.
 - **When you finished** — gives the app your real hourly rate.
 
+**Minutes the offer claimed** is the second thing an offer tells you, after
+the money, and it is worth writing down because it is often badly wrong in one
+direction.
+
+A batch of twenty-five parcels billed as an hour and three quarters that takes
+you three hours is not a rounding error. Whatever it paid, your real rate is
+58% of the one the offer implied. The app keeps the claim, shows how far over
+it ran, and puts two figures side by side in your spreadsheet: **the hourly rate
+the offer implied** — its own pay divided by its own estimate, a number no
+platform ever shows you — and **the hourly rate it really paid.**
+
+Nothing is costed from the claim and no total rests on it. It is the platform's
+word, kept so it can be checked, exactly like the mileage it quotes.
+
 **If you shopped for it** appears for trips you took, and is for the orders
 where you go in and shop the list yourself — the ones DoorDash and Spark send
 down the same queue as an ordinary delivery, paying one figure for both halves
@@ -111,6 +125,13 @@ Time in the store shows up as you type, along with the seconds per item.
 A platform pays for the middle one. All three cost you the same fuel and the
 same wear, and all three are costed identically here. The app adds them up as
 you type so you can see the real total.
+
+**The offer's mileage is treated the same way** — as a claim, not a fact. Your
+figure wins; theirs is only used when you have not recorded one, and when that
+happens the trip is flagged and the spreadsheet's **Mileage source** column says
+`OFFER_STATED` rather than `ACTUAL`, so you can always tell which of your trips
+are resting on their number. The gap shows on the Today screen as **Further than
+the offers claimed**.
 
 **Count each mile once.** If the drive away doubles as the drive to your next
 pickup, put it on one trip or the other, not both.

@@ -252,6 +252,11 @@ object DemoData {
             itemCount = 34,
             startedAt = at(SATURDAY, 40),
             completedAt = at(SATURDAY, 52),
+            // The platform said twenty minutes. It took thirty-four, which is
+            // the ordinary experience of a shop order billed as a delivery.
+            // Nothing is costed from this; it is here so the sample exercises
+            // the comparison.
+            offeredDuration = Duration.ofMinutes(20),
         ),
         completed(
             id = "trip-10", service = "svc-gh", shift = "shift-sat", base = SATURDAY,

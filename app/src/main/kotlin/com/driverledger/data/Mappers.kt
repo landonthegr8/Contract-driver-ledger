@@ -19,6 +19,7 @@ import com.driverledger.core.money.MoneyPerGallon
 import com.driverledger.core.money.MoneyPerHour
 import com.driverledger.core.money.MoneyPerMile
 import com.driverledger.core.store.StorageFailure
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -68,6 +69,7 @@ fun TripEntity.toModel(): Trip = readingRecord("trip", id) {
         offeredAt = Instant.ofEpochMilli(offeredAt),
         offeredPay = Money.ofCents(offeredPayCents),
         offeredMiles = offeredMilliMiles?.let(Miles::ofMilliMiles),
+        offeredDuration = offeredSeconds?.let(Duration::ofSeconds),
         acceptedAt = instant(acceptedAt),
         shoppingStartedAt = instant(shoppingStartedAt),
         itemCount = itemCount,
@@ -179,6 +181,7 @@ fun Trip.toEntity(): TripEntity = TripEntity(
     offeredAt = offeredAt.toEpochMilli(),
     offeredPayCents = offeredPay.cents,
     offeredMilliMiles = offeredMiles?.milliMiles,
+    offeredSeconds = offeredDuration?.seconds,
     acceptedAt = acceptedAt?.toEpochMilli(),
     shoppingStartedAt = shoppingStartedAt?.toEpochMilli(),
     itemCount = itemCount,

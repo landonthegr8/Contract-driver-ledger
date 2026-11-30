@@ -2,6 +2,7 @@ package com.driverledger.core.model
 
 import com.driverledger.core.money.Miles
 import com.driverledger.core.money.Money
+import com.driverledger.core.money.MoneyPerHour
 import java.time.Duration
 import java.time.Instant
 
@@ -72,6 +73,22 @@ data class Trip(
 
     /** Distance as the platform advertised it, when it said. */
     val offeredMiles: Miles? = null,
+
+    /**
+     * How long the platform said the job would take.
+     *
+     * The second claim an offer makes, and until this existed the app checked
+     * only the first. A batch of twenty-five parcels billed as an hour and
+     * three quarters that takes three hours is not a small error: it is the
+     * difference between an offer that implies a liveable hourly rate and one
+     * that does not, and it is the figure a driver is deciding on when they
+     * tap accept.
+     *
+     * Like [offeredMiles] this is what was *claimed*, never what happened.
+     * Nothing is costed from it and no total is built on it. It exists to be
+     * held against [activeDuration] afterwards.
+     */
+    val offeredDuration: Duration? = null,
 
     val acceptedAt: Instant? = null,
 
@@ -152,6 +169,9 @@ data class Trip(
         require(incentives == null || incentives.cents >= 0L) { "An incentive cannot be negative" }
         require(offeredMiles == null || !offeredMiles.isNegative) {
             "Offer-stated mileage cannot be negative"
+        }
+        require(offeredDuration == null || !offeredDuration.isNegative) {
+            "An offer cannot claim a job takes less than no time"
         }
         require(actualMiles == null || !actualMiles.isNegative) {
             "Actual mileage cannot be negative"
@@ -296,6 +316,44 @@ data class Trip(
             val actual = actualMiles ?: return null
             val offered = offeredMiles ?: return null
             return actual - offered
+        }
+
+    /**
+     * What the offer implied you would earn an hour, if it had been right.
+     *
+     * The platform's own two numbers divided by each other: the pay it
+     * advertised over the time it claimed. This is the figure a driver is
+     * really being shown when they look at an offer, even though no platform
+     * displays it, and it is the one worth holding against what they actually
+     * got.
+     */
+    val impliedHourly: MoneyPerHour?
+        get() {
+            val claimed = offeredDuration ?: return null
+            if (claimed.isZero || claimed.isNegative) return null
+            return MoneyPerHour.from(offeredPay, claimed)
+        }
+
+    /** What the job really paid an hour, counting every minute it took. */
+    val actualHourly: MoneyPerHour?
+        get() {
+            if (!status.countsInEarnings) return null
+            val took = activeDuration ?: return null
+            if (took.isZero) return null
+            return MoneyPerHour.from(grossEarnings, took)
+        }
+
+    /**
+     * How much longer the job took than the offer claimed.
+     *
+     * Positive when it overran, which is the direction that costs the driver.
+     * Null unless both the claim and the reality are known.
+     */
+    val durationVariance: Duration?
+        get() {
+            val claimed = offeredDuration ?: return null
+            val took = activeDuration ?: return null
+            return took.minus(claimed)
         }
 
     /**

@@ -43,6 +43,7 @@ import com.driverledger.core.money.Money
 import com.driverledger.data.LedgerRepository
 import com.driverledger.ui.ConfirmDialog
 import com.driverledger.ui.DecimalField
+import com.driverledger.ui.ExplainedField
 import com.driverledger.ui.Format
 import com.driverledger.ui.PickerField
 import com.driverledger.ui.PlainField
@@ -94,6 +95,7 @@ fun TripEditScreen(
     var itemCountText by rememberSaveable { mutableStateOf("") }
     var offeredPay by rememberSaveable { mutableStateOf("") }
     var offeredMiles by rememberSaveable { mutableStateOf("") }
+    var offeredMinutes by rememberSaveable { mutableStateOf("") }
     var basePay by rememberSaveable { mutableStateOf("") }
     var tips by rememberSaveable { mutableStateOf("") }
     var incentives by rememberSaveable { mutableStateOf("") }
@@ -140,6 +142,7 @@ fun TripEditScreen(
                 offeredPay = trip.offeredPay.takeIf { !it.isZero }?.toPlainString() ?: ""
                 offeredMiles = trip.offeredMiles?.toBigDecimal()?.stripTrailingZeros()
                     ?.toPlainString() ?: ""
+                offeredMinutes = trip.offeredDuration?.toMinutes()?.toString() ?: ""
                 basePay = trip.basePay?.toPlainString() ?: ""
                 tips = trip.tips?.toPlainString() ?: ""
                 incentives = trip.incentives?.toPlainString() ?: ""
@@ -217,6 +220,12 @@ fun TripEditScreen(
             "You cannot have left the store before you walked in"
         else -> null
     }
+    val offeredMinutesProblem = when {
+        offeredMinutes.isBlank() -> null
+        offeredMinutes.trim().toIntOrNull() == null -> "That is not a number of minutes"
+        offeredMinutes.trim().toInt() < 0 -> "This cannot be less than nothing"
+        else -> null
+    }
     val itemCountProblem = when {
         itemCountText.isBlank() -> null
         itemCountText.trim().toIntOrNull() == null -> "That is not a whole number of items"
@@ -228,7 +237,7 @@ fun TripEditScreen(
     val canSave = loaded && listOf(
         offeredPayProblem, basePayProblem, tipsProblem, incentivesProblem,
         offeredMilesProblem, actualMilesProblem, pickupMilesProblem, returnMilesProblem,
-        offeredAtProblem, completedAtProblem,
+        offeredAtProblem, completedAtProblem, offeredMinutesProblem,
         shoppingStartedAtProblem, leftStoreAtProblem, itemCountProblem,
         serviceProblem,
     ).all { it == null }
@@ -303,6 +312,17 @@ fun TripEditScreen(
                     onValueChange = { offeredMiles = it; markDirty() },
                     problem = offeredMilesProblem,
                     supporting = Strings.OPTIONAL_HINT,
+                )
+                // The offer's other claim. Recorded for the same reason as
+                // its mileage: so it can be held against what happened.
+                ExplainedField(
+                    label = Strings.FIELD_OFFERED_MINUTES,
+                    value = offeredMinutes,
+                    onValueChange = { offeredMinutes = it; markDirty() },
+                    helpTitle = Strings.FIELD_OFFERED_MINUTES,
+                    helpBody = Strings.OFFERED_MINUTES_HELP,
+                    supporting = Strings.OFFERED_MINUTES_SHORT,
+                    problem = offeredMinutesProblem,
                 )
             }
 
@@ -531,6 +551,8 @@ fun TripEditScreen(
                             offeredAt = offered,
                             offeredPay = Money.parseOrNull(offeredPay) ?: Money.ZERO,
                             offeredMiles = Miles.parseOrNull(offeredMiles),
+                            offeredDuration = offeredMinutes.trim().toIntOrNull()
+                                ?.let { Duration.ofMinutes(it.toLong()) },
                             acceptedAt = acceptedAt,
                             shoppingStartedAt = shoppingStartedAt,
                             itemCount = itemCountText.trim().toIntOrNull(),

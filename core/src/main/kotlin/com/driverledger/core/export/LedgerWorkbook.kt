@@ -87,6 +87,10 @@ object LedgerWorkbook {
         Column("Gross earnings", NORMAL),
         Column("Pay vs offer", NORMAL),
         Column("Offer-stated miles", NORMAL),
+        Column("Offer-stated minutes", NORMAL),
+        Column("Minutes over the offer's claim", NORMAL),
+        Column("Hourly the offer implied", NORMAL),
+        Column("Hourly it really paid", NORMAL),
         Column("Miles to pickup (unpaid)", NORMAL),
         Column("Paid-leg miles", NORMAL),
         Column("Return miles (unpaid)", NORMAL),
@@ -165,6 +169,13 @@ object LedgerWorkbook {
             Cell.money(economics.grossEarnings),
             Cell.money(economics.payVersusOffer),
             Cell.miles(trip.offeredMiles),
+            // What the platform claimed about time, and what came of it. The
+            // app has always checked the distance claim; this is the other
+            // half, and on a batched route it is the half that hurts.
+            Cell.integer(trip.offeredDuration?.toMinutes()?.toInt()),
+            Cell.integer(trip.durationVariance?.toMinutes()?.toInt()),
+            Cell.decimal(trip.impliedHourly?.toBigDecimal(2), CellStyle.MONEY),
+            Cell.decimal(trip.actualHourly?.toBigDecimal(2), CellStyle.MONEY),
             Cell.miles(trip.pickupMiles),
             Cell.miles(trip.actualMiles),
             Cell.miles(trip.returnMiles),
@@ -502,6 +513,13 @@ object LedgerWorkbook {
             "Cost of driving home" to "Belongs to the shift, not to any one trip, so it is " +
                 "never shared across the trips. A period's net profit is therefore the sum of " +
                 "its trips' net profits LESS this figure and the one below.",
+            "Hourly the offer implied" to "The platform's own two numbers divided by " +
+                "each other: the pay it advertised over the time it claimed the job would " +
+                "take. No platform shows this figure, and it is the one a driver is really " +
+                "being offered.",
+            "Hourly it really paid" to "What the job actually paid for every hour it " +
+                "actually took, gross, before any cost. Compare it with the figure above: " +
+                "the gap is the difference between the offer and the work.",
             "Cost of off-trip driving" to "Miles driven while logged on that no trip " +
                 "accounted for: the run out to where the work is, repositioning between jobs, " +
                 "and cruising while waiting for an offer. Costed at fuel and per-mile rules " +
