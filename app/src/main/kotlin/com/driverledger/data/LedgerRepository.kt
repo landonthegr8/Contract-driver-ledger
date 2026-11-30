@@ -154,6 +154,14 @@ class LedgerRepository(
         }
     }
 
+    /**
+     * The id of the shift running right now, read rather than observed.
+     *
+     * Observing would be a race straight after starting one: the flow may not
+     * have caught up, and the caller would get the shift that just ended.
+     */
+    suspend fun openShiftId(): String? = database.shifts().openShift()?.id
+
     fun observeOpenShift(): Flow<Shift?> =
         database.shifts().observeOpen().map { it?.toModel() }
 
@@ -771,24 +779,38 @@ class LedgerRepository(
     }
 
     /**
-     * Writes down how far the shift has gone so far, unclaimed.
+     * Adds newly measured distance to the shift's running tally.
      *
-     * Called repeatedly while recording, so it says nothing: a snackbar every
-     * thirty seconds for twelve hours would be its own kind of failure.
+     * **Adds**, rather than setting an absolute figure, and that is the whole
+     * design rather than a detail:
+     *
+     *  - A trip claiming miles takes them off this row. If the recorder then
+     *    wrote its own running total over the top, the claim would be undone
+     *    and the same miles handed out twice.
+     *  - The recorder's total starts again at nothing if the system kills the
+     *    service. Writing that absolute figure would wipe hours of driving;
+     *    adding to what is already stored loses only whatever had not been
+     *    written down yet.
+     *
+     * Called every half-minute or so for a whole shift, so it says nothing. A
+     * snackbar every thirty seconds for twelve hours would be its own failure.
      */
-    suspend fun updateShiftRecording(
+    suspend fun addShiftMiles(
         shiftId: String,
-        unclaimed: Miles,
+        miles: Miles,
         measurement: DriveMeasurement,
     ): WriteOutcome = write("shift recording") {
+        if (miles.isNegative) {
+            return@write WriteOutcome.Refused("A recording cannot go backwards.")
+        }
         val row = database.driveRecordings().openShiftRecording(shiftId)
             ?: return@write WriteOutcome.Refused("This shift is not being recorded.")
         database.driveRecordings().upsert(
             row.copy(
-                milliMiles = unclaimed.milliMiles,
+                milliMiles = row.milliMiles + miles.milliMiles,
                 endedAt = clock().toEpochMilli(),
-                countedFixes = measurement.countedFixes,
-                discardedFixes = measurement.discardedFixes,
+                countedFixes = row.countedFixes + measurement.countedFixes,
+                discardedFixes = row.discardedFixes + measurement.discardedFixes,
                 doubtful = measurement.isDoubtful,
             )
         )

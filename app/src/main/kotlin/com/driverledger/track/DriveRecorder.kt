@@ -26,10 +26,23 @@ data class RecordingState(
      */
     val leg: DriveLeg?,
     val tripId: String?,
+
+    /**
+     * The shift this is measuring for, when it is measuring for one.
+     *
+     * Set only by a recording that begins when the driver starts a shift and
+     * runs until they end it. Null for a single leg of a trip, and null for a
+     * run taken purely to check the measuring.
+     */
+    val shiftId: String? = null,
+
     val startedAtMillis: Long,
     val measurement: DriveMeasurement,
 ) {
     val miles: Miles get() = measurement.miles
+
+    /** True for the long recording that runs for a whole shift. */
+    val isWholeShift: Boolean get() = shiftId != null && leg == null
 }
 
 /**
@@ -53,6 +66,35 @@ object DriveRecorder {
     val state: StateFlow<RecordingState?> = _state.asStateFlow()
 
     private val fixes = mutableListOf<Fix>()
+
+    /**
+     * How much of what has been measured is already written down.
+     *
+     * A whole-shift recording is saved to the database every half-minute or
+     * so, and what gets saved is the distance measured *since the last time*,
+     * never the running total. The total would overwrite miles a trip had
+     * claimed, and would wipe hours of driving if the system killed the
+     * service and the measuring began again at nothing.
+     */
+    private var handedOver: Miles = Miles.ZERO
+
+    /**
+     * The distance measured since this was last called, and nothing twice.
+     *
+     * Reading it is what marks it written down, so only whatever is about to
+     * save it may call it. **Call it before [stop]**: stopping clears the
+     * measurement, and a take afterwards would come back empty and quietly
+     * lose the last half-minute of driving.
+     */
+    fun takeUnsavedDistance(): Miles {
+        synchronized(fixes) {
+            val measured = _state.value?.measurement?.miles ?: return Miles.ZERO
+            if (measured <= handedOver) return Miles.ZERO
+            val unsaved = measured - handedOver
+            handedOver = measured
+            return unsaved
+        }
+    }
 
     val isRecording: Boolean get() = _state.value != null
 
@@ -107,14 +149,23 @@ object DriveRecorder {
      * background needs ACCESS_BACKGROUND_LOCATION, which this app does not ask
      * for and does not need.
      */
-    fun start(context: Context, leg: DriveLeg?, tripId: String?): String? {
+    fun start(
+        context: Context,
+        leg: DriveLeg?,
+        tripId: String?,
+        shiftId: String? = null,
+    ): String? {
         blockedReason(context)?.let { return it }
         if (isRecording) return "A drive is already being recorded."
 
-        synchronized(fixes) { fixes.clear() }
+        synchronized(fixes) {
+            fixes.clear()
+            handedOver = Miles.ZERO
+        }
         _state.value = RecordingState(
             leg = leg,
             tripId = tripId,
+            shiftId = shiftId,
             startedAtMillis = System.currentTimeMillis(),
             measurement = DriveTrack.measure(emptyList()),
         )
@@ -130,12 +181,13 @@ object DriveRecorder {
     /** Stops recording and hands back what was measured, or null if nothing was. */
     fun stop(context: Context): RecordingState? {
         val finished = _state.value
+        // Whatever has not been written down yet is still the caller's to
+        // save; clearing it here would silently drop the last half-minute.
         context.startService(
             Intent(context, DriveRecordingService::class.java)
                 .setAction(DriveRecordingService.ACTION_STOP),
         )
         _state.value = null
-        synchronized(fixes) { fixes.clear() }
         return finished
     }
 
@@ -152,6 +204,9 @@ object DriveRecorder {
     /** Called by the service when the system stops it from under us. */
     internal fun onServiceStopped() {
         _state.value = null
-        synchronized(fixes) { fixes.clear() }
+        synchronized(fixes) {
+            fixes.clear()
+            handedOver = Miles.ZERO
+        }
     }
 }

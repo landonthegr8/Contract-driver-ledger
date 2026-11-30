@@ -33,6 +33,7 @@ import com.driverledger.ui.Format
 import com.driverledger.ui.KeyValueRow
 import com.driverledger.ui.SectionCard
 import com.driverledger.ui.Strings
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -78,6 +79,14 @@ fun DriveRecordingPanel(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recording by DriveRecorder.state.collectAsState()
+
+    // Miles the shift has measured that no trip has taken yet. The common
+    // case this exists for: an offer arrives while the driver is already
+    // driving, so the run to the pickup was measured before the trip existed.
+    val shiftMilesFlow = remember(repository, shiftId) {
+        shiftId?.let { repository.observeUnclaimedShiftMiles(it) }
+    }
+    val shiftMiles by (shiftMilesFlow ?: emptyFlow()).collectAsState(initial = Miles.ZERO)
 
     // Null until the driver overrules the suggestion, so that until they do,
     // the selection follows what they type into the mileage boxes. Stored as
@@ -159,6 +168,32 @@ fun DriveRecordingPanel(
                     )
                 }
             }
+            // Offered first, because when it applies it is the right
+            // answer and needs no driving at all: the miles are already
+            // measured and sitting on the shift.
+            if (shiftId != null && shiftMiles.isPositive) {
+                Button(
+                    onClick = {
+                        val takeFor = leg
+                        scope.launch {
+                            val outcome = repository.claimShiftMiles(
+                                shiftId = shiftId,
+                                tripId = tripId,
+                                leg = takeFor.name,
+                                miles = shiftMiles,
+                            )
+                            report(snackbarHostState, outcome)
+                            if (outcome is com.driverledger.data.WriteOutcome.Saved) {
+                                onMeasured(takeFor, shiftMiles)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(Strings.USE_SHIFT_MILES.format(Format.miles(shiftMiles)))
+                }
+            }
+
             OutlinedButton(
                 onClick = {
                     val blocked = DriveRecorder.blockedReason(context)

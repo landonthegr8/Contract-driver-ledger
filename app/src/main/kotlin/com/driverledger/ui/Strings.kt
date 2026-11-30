@@ -245,6 +245,25 @@ object Strings {
     const val FIELD_COMPLETED_AT = "When you finished"
     const val OPTIONAL_HINT = "Leave blank if you do not know yet"
     const val STILL_NEEDED = "Still needed:"
+    // --- recording a whole shift ---
+    const val SHIFT_RECORDING = "Measuring since you started"
+    const val SHIFT_RECORDING_HELP =
+        "When you start a shift the phone begins measuring, and it keeps going until " +
+            "you end it — whether or not you have an offer yet.\n\n" +
+            "That matters because the drive out to where the work is, moving between " +
+            "zones and cruising while you wait are all real miles that cost you real " +
+            "fuel, and they belong to no trip. They used to have nowhere to go.\n\n" +
+            "If an offer comes in while you are driving, open the trip and the record " +
+            "panel will offer you the miles measured so far for the drive to the " +
+            "pickup. Taking them leaves the rest on the shift and the measuring carries " +
+            "straight on.\n\n" +
+            "It samples far less often than recording a single leg does, to spare the " +
+            "battery — but twelve hours of GPS is twelve hours of GPS, so expect to " +
+            "want a charger in the car."
+    const val SHIFT_RECORDING_OFF = "Not measuring this shift"
+    const val USE_SHIFT_MILES = "Use the %s measured since you started"
+    const val SHIFT_MILES_NONE = "Nothing measured on this shift yet"
+
     // --- checking the measuring ---
     const val CHECK_TITLE = "Check the mileage measuring"
     const val CHECK_INTRO =

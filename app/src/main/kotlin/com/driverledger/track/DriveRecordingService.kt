@@ -18,8 +18,19 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.driverledger.DriverLedgerApplication
 import com.driverledger.MainActivity
 import com.driverledger.core.track.Fix
+import com.driverledger.data.LedgerRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Reads the device's own GPS while a drive is being recorded.
@@ -43,7 +54,19 @@ import com.driverledger.core.track.Fix
  */
 class DriveRecordingService : Service() {
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private var locationManager: LocationManager? = null
+
+    /**
+     * Writing the tally down as the shift goes on.
+     *
+     * A ten-minute leg held in memory and lost to a killed service is an
+     * annoyance. Twelve hours of shift mileage lost the same way is the
+     * driver's whole day of deduction, so a whole-shift recording is saved
+     * every half-minute and again when it stops.
+     */
+    private var saving: Job? = null
 
     private val listener = LocationListener { location -> handle(location) }
 
@@ -102,12 +125,19 @@ class DriveRecordingService : Service() {
         locationManager = manager
 
         return try {
+            // A whole shift is measured far more gently than one leg of a
+            // trip. Twelve hours at a leg's sampling rate would cost a
+            // noticeable part of the battery, and for adding up a long drive
+            // the coarser filter is plenty -- it under-reads slightly, which
+            // is the direction this app errs in anyway.
+            val wholeShift = DriveRecorder.state.value?.isWholeShift == true
             manager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
-                MIN_INTERVAL_MILLIS,
-                MIN_DISTANCE_METRES,
+                if (wholeShift) SHIFT_INTERVAL_MILLIS else MIN_INTERVAL_MILLIS,
+                if (wholeShift) SHIFT_DISTANCE_METRES else MIN_DISTANCE_METRES,
                 listener,
             )
+            if (wholeShift) startSavingTheTally()
             true
         } catch (missing: SecurityException) {
             false
@@ -141,7 +171,42 @@ class DriveRecordingService : Service() {
         manager.notify(NOTIFICATION_ID, buildNotification(state))
     }
 
+    /**
+     * Saves whatever has been measured since the last save, over and over.
+     *
+     * Only the distance since last time is written, never the running total:
+     * the total would undo miles a trip had claimed, and would wipe the lot
+     * if the measuring ever began again from nothing.
+     */
+    private fun startSavingTheTally() {
+        saving?.cancel()
+        saving = scope.launch {
+            while (isActive) {
+                delay(SAVE_EVERY_MILLIS)
+                saveWhatHasNotBeenSaved()
+            }
+        }
+    }
+
+    private suspend fun saveWhatHasNotBeenSaved() {
+        val state = DriveRecorder.state.value ?: return
+        val shiftId = state.shiftId ?: return
+        val unsaved = DriveRecorder.takeUnsavedDistance()
+        if (!unsaved.isPositive) return
+        repository().addShiftMiles(shiftId, unsaved, state.measurement)
+    }
+
+    private fun repository(): LedgerRepository =
+        (applicationContext as DriverLedgerApplication).repository
+
     private fun stopRecording() {
+        // The last stretch, before anything is torn down. Taking it after the
+        // recorder has been cleared would come back empty.
+        saving?.cancel()
+        saving = null
+        if (DriveRecorder.state.value?.isWholeShift == true) {
+            runBlocking { saveWhatHasNotBeenSaved() }
+        }
         try {
             locationManager?.removeUpdates(listener)
         } catch (ignored: SecurityException) {
@@ -154,6 +219,9 @@ class DriveRecordingService : Service() {
     }
 
     override fun onDestroy() {
+        saving?.cancel()
+        saving = null
+        scope.cancel()
         try {
             locationManager?.removeUpdates(listener)
         } catch (ignored: SecurityException) {
@@ -221,5 +289,20 @@ class DriveRecordingService : Service() {
          */
         private const val MIN_INTERVAL_MILLIS = 2_000L
         private const val MIN_DISTANCE_METRES = 10.0f
+
+        /**
+         * Ten seconds and twenty-five metres, for a recording that runs all
+         * day.
+         *
+         * Twelve hours at the per-leg rate is a real bite out of a battery,
+         * and for totalling a long drive this is plenty. It reads very
+         * slightly shorter over tight bends, which is the direction this app
+         * errs in everywhere else as well.
+         */
+        private const val SHIFT_INTERVAL_MILLIS = 10_000L
+        private const val SHIFT_DISTANCE_METRES = 25.0f
+
+        /** How often a whole-shift recording is written to the database. */
+        private const val SAVE_EVERY_MILLIS = 30_000L
     }
 }

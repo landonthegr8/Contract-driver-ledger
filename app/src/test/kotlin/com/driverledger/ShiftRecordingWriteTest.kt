@@ -67,8 +67,9 @@ class ShiftRecordingWriteTest {
         lastAtMillis = now.plusSeconds(600).toEpochMilli(),
     )
 
-    private suspend fun recordedSoFar(miles: String) {
-        repository.updateShiftRecording(shiftId, Miles.parse(miles), measurement())
+    /** More distance measured since the last time anything was written down. */
+    private suspend fun drove(miles: String) {
+        repository.addShiftMiles(shiftId, Miles.parse(miles), measurement())
     }
 
     @Test
@@ -90,7 +91,7 @@ class ShiftRecordingWriteTest {
     fun `the running total is on disk, not in memory`() = runBlocking {
         // The whole reason this is a row rather than a field on an object.
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("9.000")
+        drove("9.000")
 
         val row = database.driveRecordings().openShiftRecording(shiftId)
         assertEquals(9_000L, row?.milliMiles)
@@ -101,7 +102,7 @@ class ShiftRecordingWriteTest {
     fun `a trip takes part of the run and the shift keeps the rest`() = runBlocking {
         // Drove 9.0 heading out, accepted an offer 6.4 in.
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("9.000")
+        drove("9.000")
 
         val claimed = repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("6.4"))
         assertTrue("$claimed", claimed is WriteOutcome.Saved)
@@ -127,7 +128,7 @@ class ShiftRecordingWriteTest {
     @Test
     fun `the same mile is never handed out twice`() = runBlocking {
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("10.000")
+        drove("10.000")
 
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("7.0"))
         repository.claimShiftMiles(shiftId, "t2", "PICKUP", Miles.parse("7.0"))
@@ -146,7 +147,7 @@ class ShiftRecordingWriteTest {
     @Test
     fun `asking for more than was driven takes what there is`() = runBlocking {
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("4.000")
+        drove("4.000")
 
         val claimed = repository.claimShiftMiles(shiftId, "t1", "DELIVERY", Miles.parse("50.0"))
         assertTrue("$claimed", claimed is WriteOutcome.Saved)
@@ -170,11 +171,12 @@ class ShiftRecordingWriteTest {
     fun `recording carries on after a claim and the new miles are claimable`() = runBlocking {
         // The point of the whole design: the driver is still driving.
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("6.400")
+        drove("6.400")
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("6.4"))
         assertEquals(Miles.ZERO, repository.unclaimedShiftMiles(shiftId))
 
-        recordedSoFar("7.100")
+        // Adding, not setting: the claim above stays taken.
+        drove("7.100")
         assertEquals(Miles.parse("7.1"), repository.unclaimedShiftMiles(shiftId))
 
         repository.claimShiftMiles(shiftId, "t1", "DELIVERY", Miles.parse("7.1"))
@@ -187,7 +189,7 @@ class ShiftRecordingWriteTest {
     @Test
     fun `re-claiming the same leg replaces it rather than adding a second`() = runBlocking {
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("5.000")
+        drove("5.000")
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("2.0"))
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("3.0"))
 
@@ -199,7 +201,7 @@ class ShiftRecordingWriteTest {
     @Test
     fun `beginning a recording twice does not leave two running rows`() = runBlocking {
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("5.000")
+        drove("5.000")
         repository.beginShiftRecording(shiftId)
 
         assertEquals(
@@ -211,9 +213,62 @@ class ShiftRecordingWriteTest {
     }
 
     @Test
+    fun `measured distance adds up rather than overwriting`() = runBlocking {
+        repository.beginShiftRecording(shiftId)
+        drove("2.000")
+        drove("3.000")
+        drove("1.500")
+        assertEquals(Miles.parse("6.5"), repository.unclaimedShiftMiles(shiftId))
+    }
+
+    @Test
+    fun `a claim is not undone by the next thing the recorder writes`() = runBlocking {
+        // The reason this is an add and not a set. If the recorder wrote its
+        // own running total over the top, the claimed miles would come back
+        // and be handed out a second time.
+        repository.beginShiftRecording(shiftId)
+        drove("10.000")
+        repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("6.0"))
+        assertEquals(Miles.parse("4.0"), repository.unclaimedShiftMiles(shiftId))
+
+        drove("1.000")
+        assertEquals(
+            "the claimed six miles must not reappear",
+            Miles.parse("5.0"),
+            repository.unclaimedShiftMiles(shiftId),
+        )
+    }
+
+    @Test
+    fun `a recording cannot go backwards`() = runBlocking {
+        repository.beginShiftRecording(shiftId)
+        drove("5.000")
+        val refused = repository.addShiftMiles(shiftId, Miles.parse("-1.0"), measurement())
+        assertTrue("$refused", refused is WriteOutcome.Refused)
+        assertEquals(Miles.parse("5.0"), repository.unclaimedShiftMiles(shiftId))
+    }
+
+    @Test
+    fun `what is already written down survives the recorder starting again`() = runBlocking {
+        // A service the system kills loses whatever it had in memory. It must
+        // not lose what was already on disk, and when it comes back its own
+        // total starts at nothing -- which is exactly why this adds.
+        repository.beginShiftRecording(shiftId)
+        drove("8.000")
+        drove("3.000")
+        // ... killed here; the recorder restarts and measures afresh ...
+        drove("2.000")
+        assertEquals(
+            "eleven miles were already safe on disk",
+            Miles.parse("13.0"),
+            repository.unclaimedShiftMiles(shiftId),
+        )
+    }
+
+    @Test
     fun `the shift's row is never mistaken for a trip's`() = runBlocking {
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("8.000")
+        drove("8.000")
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("3.0"))
 
         // measuredLegs is what the export reads. The shift's own running row
@@ -235,7 +290,7 @@ class ShiftRecordingWriteTest {
         // The promise holds for shift-long recording too, and this is the
         // path that runs for twelve hours rather than ten minutes.
         repository.beginShiftRecording(shiftId)
-        recordedSoFar("8.000")
+        drove("8.000")
         repository.claimShiftMiles(shiftId, "t1", "PICKUP", Miles.parse("3.0"))
 
         val forbidden = listOf("lat", "lon", "lng", "coord", "position", "gps", "geo")

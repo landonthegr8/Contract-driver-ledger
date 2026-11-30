@@ -42,6 +42,9 @@ import com.driverledger.core.calc.Summary
 import com.driverledger.core.money.Miles
 import com.driverledger.data.LedgerRepository
 import com.driverledger.data.WriteOutcome
+import kotlinx.coroutines.flow.emptyFlow
+import com.driverledger.track.DriveRecorder
+import androidx.compose.ui.platform.LocalContext
 import com.driverledger.ui.ExplainedField
 import com.driverledger.ui.FigureTile
 import com.driverledger.ui.Format
@@ -84,9 +87,16 @@ fun DashboardScreen(
 ) {
     var period by rememberSaveable { mutableStateOf(DashboardPeriod.TODAY) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val openShiftFlow = remember(repository) { repository.observeOpenShift() }
     val openShift by openShiftFlow.collectAsState(initial = null)
     var endingShift by remember { mutableStateOf(false) }
+
+    // What the shift has measured and no trip has taken yet.
+    val measuredFlow = remember(repository, openShift?.id) {
+        openShift?.id?.let { repository.observeUnclaimedShiftMiles(it) }
+    }
+    val measuredSoFar by (measuredFlow ?: emptyFlow()).collectAsState(initial = Miles.ZERO)
 
     Column {
         TopAppBar(title = { Text(Strings.DASHBOARD_TITLE) })
@@ -143,10 +153,38 @@ fun DashboardScreen(
                 item {
                     ShiftAndActionsCard(
                         shiftStartedAt = openShift?.startedAt,
+                        measuredSoFar = measuredSoFar.takeIf { openShift != null },
                         zone = ledger.zone,
                         onStartShift = {
                             scope.launch {
-                                report(snackbarHostState, repository.startShift(null, null))
+                                val started = repository.startShift(null, null)
+                                report(snackbarHostState, started)
+                                // The measuring begins with the shift, which
+                                // is the whole point: the drive out happens
+                                // before there is any offer to attach it to.
+                                if (started is WriteOutcome.Saved) {
+                                    val shiftId = repository.openShiftId()
+                                    val blocked = DriveRecorder.blockedReason(context)
+                                    when {
+                                        shiftId == null -> Unit
+                                        // Say why, and leave no empty tally
+                                        // behind. The shift still works; the
+                                        // miles just have to be typed.
+                                        blocked != null ->
+                                            snackbarHostState.showSnackbar(blocked)
+                                        else -> {
+                                            repository.beginShiftRecording(shiftId)
+                                            DriveRecorder.start(
+                                                context = context,
+                                                leg = null,
+                                                tripId = null,
+                                                shiftId = shiftId,
+                                            )?.let { refusal ->
+                                                snackbarHostState.showSnackbar(refusal)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         },
                         onEndShift = { endingShift = true },
@@ -164,11 +202,29 @@ fun DashboardScreen(
             onEnd = { milesHome, milesOffTrip ->
                 endingShift = false
                 scope.launch {
+                    // The last stretch before the recorder is torn down, and
+                    // then whatever no trip ever claimed becomes the shift's
+                    // own mileage -- unless the driver typed a figure, in
+                    // which case theirs wins.
+                    val shiftId = openShift?.id
+                    var measured: Miles? = null
+                    if (shiftId != null) {
+                        val state = DriveRecorder.state.value
+                        if (state?.shiftId == shiftId) {
+                            val unsaved = DriveRecorder.takeUnsavedDistance()
+                            if (unsaved.isPositive) {
+                                repository.addShiftMiles(shiftId, unsaved, state.measurement)
+                            }
+                            DriveRecorder.stop(context)
+                        }
+                        measured = repository.unclaimedShiftMiles(shiftId)
+                            .takeIf { it.isPositive }
+                    }
                     report(
                         snackbarHostState,
                         repository.endOpenShift(
                             homeMiles = milesHome,
-                            unassignedMiles = milesOffTrip,
+                            unassignedMiles = milesOffTrip ?: measured,
                         ),
                     )
                 }
@@ -396,6 +452,7 @@ private fun RatesCard(summary: Summary) {
 private fun ShiftAndActionsCard(
     shiftStartedAt: java.time.Instant?,
     zone: java.time.ZoneId,
+    measuredSoFar: Miles?,
     onStartShift: () -> Unit,
     onEndShift: () -> Unit,
     onRecordOffer: () -> Unit,
@@ -404,6 +461,20 @@ private fun ShiftAndActionsCard(
     SectionCard(title = "Right now") {
         if (shiftStartedAt != null) {
             KeyValueRow(Strings.SHIFT_RUNNING, Format.time(shiftStartedAt, zone))
+            // Miles measured since the shift began that no trip has taken.
+            // Shown so the driver can see it working, and see it stop if the
+            // system ever kills the service out from under it.
+            if (measuredSoFar != null) {
+                KeyValueRow(
+                    label = Strings.SHIFT_RECORDING,
+                    value = if (measuredSoFar.isPositive) {
+                        Format.miles(measuredSoFar)
+                    } else {
+                        Strings.SHIFT_MILES_NONE
+                    },
+                    emphasise = measuredSoFar.isPositive,
+                )
+            }
             OutlinedButton(onClick = onEndShift, modifier = Modifier.fillMaxWidth()) {
                 Text(Strings.END_SHIFT)
             }
