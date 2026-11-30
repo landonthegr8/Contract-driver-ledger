@@ -262,6 +262,28 @@ interface DriveRecordingDao {
     @Query("DELETE FROM drive_recordings WHERE trip_id = :tripId AND leg = :leg")
     suspend fun clearLeg(tripId: String, leg: String)
 
+    /**
+     * The running row for a shift: miles measured since the shift started
+     * that no trip has claimed yet.
+     *
+     * A row with a shift and no trip is exactly that, and the table has
+     * allowed one since it was created, so this needs no new column anywhere.
+     * It is written to as the shift goes on, so that a service the system
+     * kills at hour nine does not take nine hours of mileage with it.
+     */
+    @Query(
+        "SELECT * FROM drive_recordings WHERE shift_id = :shiftId AND trip_id IS NULL LIMIT 1"
+    )
+    suspend fun openShiftRecording(shiftId: String): DriveRecordingEntity?
+
+    @Query(
+        "SELECT * FROM drive_recordings WHERE shift_id = :shiftId AND trip_id IS NULL LIMIT 1"
+    )
+    fun observeShiftRecording(shiftId: String): Flow<DriveRecordingEntity?>
+
+    @Query("DELETE FROM drive_recordings WHERE shift_id = :shiftId AND trip_id IS NULL")
+    suspend fun clearShiftRecording(shiftId: String)
+
     @Query("DELETE FROM drive_recordings")
     suspend fun deleteEverything()
 }

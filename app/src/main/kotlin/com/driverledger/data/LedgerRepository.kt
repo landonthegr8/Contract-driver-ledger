@@ -15,6 +15,7 @@ import com.driverledger.core.store.LoadOutcome
 import com.driverledger.core.store.StorageFailure
 import com.driverledger.core.track.DriveLeg
 import com.driverledger.core.track.DriveMeasurement
+import com.driverledger.core.track.ShiftRecording
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -669,6 +670,133 @@ class LedgerRepository(
             }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, legs) -> legs.toSet() }
+
+    // ---- recording a whole shift -------------------------------------------
+
+    /**
+     * Starts the running tally for a shift, at zero.
+     *
+     * Deliberately a real row rather than a flag: everything measured from
+     * here on is written to it as the shift goes on, so a service the system
+     * kills at hour nine does not take nine hours of mileage with it. Losing a
+     * ten-minute leg is annoying; losing a shift is the driver's whole day's
+     * deduction.
+     */
+    suspend fun beginShiftRecording(shiftId: String): WriteOutcome = write("shift recording") {
+        val stamp = clock().toEpochMilli()
+        database.withTransaction {
+            database.driveRecordings().clearShiftRecording(shiftId)
+            database.driveRecordings().upsert(
+                DriveRecordingEntity(
+                    id = newId(),
+                    startedAt = stamp,
+                    endedAt = stamp,
+                    milliMiles = 0L,
+                    countedFixes = 0,
+                    discardedFixes = 0,
+                    doubtful = false,
+                    tripId = null,
+                    leg = null,
+                    shiftId = shiftId,
+                    createdAt = stamp,
+                )
+            )
+            WriteOutcome.Saved("Recording this shift.")
+        }
+    }
+
+    /**
+     * Writes down how far the shift has gone so far, unclaimed.
+     *
+     * Called repeatedly while recording, so it says nothing: a snackbar every
+     * thirty seconds for twelve hours would be its own kind of failure.
+     */
+    suspend fun updateShiftRecording(
+        shiftId: String,
+        unclaimed: Miles,
+        measurement: DriveMeasurement,
+    ): WriteOutcome = write("shift recording") {
+        val row = database.driveRecordings().openShiftRecording(shiftId)
+            ?: return@write WriteOutcome.Refused("This shift is not being recorded.")
+        database.driveRecordings().upsert(
+            row.copy(
+                milliMiles = unclaimed.milliMiles,
+                endedAt = clock().toEpochMilli(),
+                countedFixes = measurement.countedFixes,
+                discardedFixes = measurement.discardedFixes,
+                doubtful = measurement.isDoubtful,
+            )
+        )
+        WriteOutcome.Saved("", undo = null)
+    }
+
+    /** What the shift has measured that no trip has taken. */
+    suspend fun unclaimedShiftMiles(shiftId: String): Miles =
+        database.driveRecordings().openShiftRecording(shiftId)
+            ?.let { Miles.ofMilliMiles(it.milliMiles) }
+            ?: Miles.ZERO
+
+    fun observeUnclaimedShiftMiles(shiftId: String): Flow<Miles> =
+        database.driveRecordings().observeShiftRecording(shiftId)
+            .map { row -> row?.let { Miles.ofMilliMiles(it.milliMiles) } ?: Miles.ZERO }
+            .catch { emit(Miles.ZERO) }
+
+    /**
+     * Hands some of the shift's measured miles to one leg of a trip.
+     *
+     * The arithmetic is [ShiftRecording]'s, not this method's, because the one
+     * thing that must never happen is a mile counted twice — once on the shift
+     * and once on a trip — and that rule is worth having somewhere it can be
+     * tested without a database. Asking for more than is left takes what is
+     * left rather than failing.
+     *
+     * Both halves happen in one transaction. Half of it would either invent
+     * mileage or lose it.
+     */
+    suspend fun claimShiftMiles(
+        shiftId: String,
+        tripId: String,
+        leg: String,
+        miles: Miles,
+    ): WriteOutcome = write("measured drive") {
+        val row = database.driveRecordings().openShiftRecording(shiftId)
+            ?: return@write WriteOutcome.Refused("This shift is not being recorded.")
+
+        val available = ShiftRecording(recorded = Miles.ofMilliMiles(row.milliMiles))
+        val claimed = available.claim(miles)
+        if (!claimed.taken.isPositive) {
+            return@write WriteOutcome.Refused("There are no measured miles to use yet.")
+        }
+
+        val stamp = clock().toEpochMilli()
+        database.withTransaction {
+            database.driveRecordings().clearLeg(tripId, leg)
+            database.driveRecordings().upsert(
+                DriveRecordingEntity(
+                    id = newId(),
+                    startedAt = row.startedAt,
+                    endedAt = stamp,
+                    milliMiles = claimed.taken.milliMiles,
+                    countedFixes = row.countedFixes,
+                    discardedFixes = row.discardedFixes,
+                    doubtful = row.doubtful,
+                    tripId = tripId,
+                    leg = leg,
+                    shiftId = shiftId,
+                    createdAt = stamp,
+                )
+            )
+            database.driveRecordings().upsert(
+                row.copy(
+                    milliMiles = claimed.remaining.unclaimed.milliMiles,
+                    startedAt = stamp,
+                    endedAt = stamp,
+                )
+            )
+            val plain = claimed.taken.toBigDecimal().stripTrailingZeros().toPlainString()
+            WriteOutcome.Saved("$plain miles used from this shift.")
+        }
+    }
 
     suspend fun saveCostRule(rule: CostRule): WriteOutcome = write("operating cost") {
         database.costRules().upsert(rule.toEntity())
