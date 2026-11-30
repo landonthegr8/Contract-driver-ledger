@@ -42,6 +42,24 @@ jobs:
       # otherwise shows up 30 seconds into the Android job as a wall of
       # manifest-merger stack trace. This job needs no Android SDK, so it is
       # the cheapest place to catch it.
+      # A name declared twice in Strings.kt costs an Android build to find out
+      # about, because :core cannot see that file and this container cannot
+      # compile :app. A three-line check here catches it in seconds instead.
+      - name: Check nothing in Strings.kt is declared twice
+        run: |
+          python3 - <<'CHECK'
+          import collections, re, sys
+          text = open("app/src/main/kotlin/com/driverledger/ui/Strings.kt").read()
+          names = re.findall(r"^\s*const val (\w+)", text, re.M)
+          dupes = sorted(n for n, c in collections.Counter(names).items() if c > 1)
+          print(f"{len(names)} names declared")
+          if dupes:
+              for name in dupes:
+                  print(f"::error file=app/src/main/kotlin/com/driverledger/ui/Strings.kt::"
+                        f"{name} is declared more than once")
+              sys.exit(1)
+          CHECK
+
       - name: Check every XML file is well formed
         run: |
           python3 - <<'PYEOF'

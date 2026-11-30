@@ -52,7 +52,6 @@ object Strings {
             "If you did detour, you can enter just the part that was the direct route " +
             "home. Whatever you enter is costed for fuel and wear like any other mile; " +
             "whatever you leave out is left out completely."
-    const val END_SHIFT = "End shift"
     const val FIELD_OFFTRIP_MILES = "Miles no trip covered"
     const val OFFTRIP_MILES_SHORT = "The run out, repositioning, waiting about"
     const val OFFTRIP_MILES_HELP =
