@@ -48,11 +48,11 @@ import kotlinx.coroutines.launch
 /**
  * Holding the phone's measuring against the car's own odometer.
  *
- * This screen exists because of a gap nothing else could close. The distance
- * arithmetic is tested against figures worked out independently; the filtering
- * is deliberately biased to measure short; the whole thing compiles, passes
- * lint and has never been near a road. Whether it reads like a real journey is
- * unknown, and no test anywhere can establish it.
+ * This screen exists because of a gap nothing else could close, and it earned
+ * its place the first time it was used: the app read 35.2 miles against a real
+ * 25, forty per cent over, on the day its own help text still promised it
+ * measured short. Everything else had passed. Nothing but a drive could have
+ * found it.
  *
  * So: drive, watch the trip meter, put both numbers in. Nothing recorded here
  * touches a single figure in the app — a check belongs to no trip and no

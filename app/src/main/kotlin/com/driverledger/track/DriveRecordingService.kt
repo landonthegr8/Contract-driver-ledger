@@ -128,13 +128,23 @@ class DriveRecordingService : Service() {
             // A whole shift is measured far more gently than one leg of a
             // trip. Twelve hours at a leg's sampling rate would cost a
             // noticeable part of the battery, and for adding up a long drive
-            // the coarser filter is plenty -- it under-reads slightly, which
-            // is the direction this app errs in anyway.
+            // speed is sampled often enough that the gaps average out rather
+            // than accumulate, which is the whole advantage of measuring it
+            // instead of comparing positions.
             val wholeShift = DriveRecorder.state.value?.isWholeShift == true
             manager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
                 if (wholeShift) SHIFT_INTERVAL_MILLIS else MIN_INTERVAL_MILLIS,
-                if (wholeShift) SHIFT_DISTANCE_METRES else MIN_DISTANCE_METRES,
+                // NO displacement filter, deliberately, and this matters.
+                //
+                // Asking only for fixes that have moved ten metres sounds
+                // frugal and is actively harmful: standing still, the only
+                // thing that ever moves the reported position ten metres is
+                // noise, so the filter hands over precisely the readings that
+                // are wrong and withholds the ones saying nothing happened.
+                // Sampling on time instead means a parked car reports a speed
+                // of nothing, over and over, and nothing is what gets added.
+                0.0f,
                 listener,
             )
             if (wholeShift) startSavingTheTally()
@@ -157,6 +167,17 @@ class DriveRecordingService : Service() {
                 longitude = location.longitude,
                 accuracyMetres = if (location.hasAccuracy()) {
                     location.accuracy.toDouble()
+                } else {
+                    null
+                },
+                // The important one. The receiver works this out from Doppler
+                // shift in the satellite signal rather than by comparing one
+                // position with the last, so its error does not grow with
+                // position noise and does not accumulate. Measuring by
+                // comparing positions read FORTY PER CENT OVER on a real
+                // twenty-five mile drive.
+                speedMetresPerSecond = if (location.hasSpeed()) {
+                    location.speed.toDouble()
                 } else {
                     null
                 },
@@ -288,7 +309,6 @@ class DriveRecordingService : Service() {
          * cheapest possible answer to the drift problem.
          */
         private const val MIN_INTERVAL_MILLIS = 2_000L
-        private const val MIN_DISTANCE_METRES = 10.0f
 
         /**
          * Ten seconds and twenty-five metres, for a recording that runs all
@@ -300,7 +320,6 @@ class DriveRecordingService : Service() {
          * errs in everywhere else as well.
          */
         private const val SHIFT_INTERVAL_MILLIS = 10_000L
-        private const val SHIFT_DISTANCE_METRES = 25.0f
 
         /** How often a whole-shift recording is written to the database. */
         private const val SAVE_EVERY_MILLIS = 30_000L

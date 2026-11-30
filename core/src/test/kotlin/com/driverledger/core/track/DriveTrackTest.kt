@@ -32,11 +32,13 @@ class DriveTrackTest {
         latitude: Double = lat,
         longitude: Double = lon,
         accuracy: Double? = 5.0,
+        speed: Double? = null,
     ) = Fix(
         atMillis = seconds * 1_000L,
         latitude = latitude,
         longitude = longitude,
         accuracyMetres = accuracy,
+        speedMetresPerSecond = speed,
     )
 
     @Test
@@ -204,10 +206,28 @@ class DriveTrackTest {
     }
 
     @Test
-    fun `a clean drive is not flagged as doubtful and reports its elapsed time`() {
-        val fixes = (0..10).map { step -> fix(step * 6L, longitude = lon + 0.001 * step) }
+    fun `a clean drive reporting its speed is not doubtful`() {
+        val fixes = (0..10).map { step ->
+            fix(step * 6L, longitude = lon + 0.001 * step, speed = 14.0)
+        }
         val measured = DriveTrack.measure(fixes)
         assertFalse(measured.isDoubtful)
+        assertTrue(measured.mostlyFromSpeed)
+        assertEquals(60L, measured.elapsedSeconds)
+    }
+
+    @Test
+    fun `a drive measured only by comparing positions is doubtful, however clean`() {
+        // It was not, until a real twenty-five mile drive came back forty per
+        // cent over. Comparing positions is the fallback for a device that
+        // reports no speed, and anything resting on it deserves questioning.
+        val fixes = (0..10).map { step -> fix(step * 6L, longitude = lon + 0.001 * step) }
+        val measured = DriveTrack.measure(fixes)
+        assertTrue(
+            measured.isDoubtful,
+            "no speed from the device means the figure came the unreliable way",
+        )
+        assertFalse(measured.mostlyFromSpeed)
         assertEquals(60L, measured.elapsedSeconds)
     }
 

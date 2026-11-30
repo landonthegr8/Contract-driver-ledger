@@ -216,10 +216,14 @@ object Strings {
             "Start it when you pull away and stop it when you arrive. A notice stays " +
             "on screen the whole time it is running, so it can never be measuring " +
             "without you knowing.\n\n" +
-            "It measures a little short rather than a little long. A phone's position " +
-            "jumps about when it is sitting still, and counting those jumps would " +
-            "inflate your mileage and your deduction, so anything that looks like " +
-            "noise is thrown away instead. The figure is yours to accept or change.\n\n" +
+            "It reads the speed from your phone's GPS rather than working out how " +
+            "far apart its positions were. That matters: comparing positions counts " +
+            "the way a stationary phone's reported position wanders as if it were " +
+            "driving, and an earlier version of this app read 40% OVER on a real " +
+            "25-mile drive because of it. Reading the speed is unaffected by that, " +
+            "and a parked car reports no speed at all.\n\n" +
+            "The figure is still yours to accept or change, and Setup has a screen " +
+            "for checking it against your own odometer.\n\n" +
             "Nowhere you have been is saved. The app keeps the distance, not the route."
     const val RECORD_WHICH_LEG = "Which drive is this?"
 

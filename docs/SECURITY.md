@@ -201,10 +201,16 @@ Stated plainly, because a security page that only lists strengths is not useful:
   against the source. What has never run is anything in `app/src/androidTest`,
   which needs a device — and nobody has yet watched a human use any of it. A
   compiled, lint-clean screen is a weaker claim than a working one.
-- **GPS measurement has not been validated against a real drive.** The
-  arithmetic is tested against distances computed independently, and the
-  filtering is deliberately biased to under-count, but whether it reads close
-  to a dashboard odometer can only be found out by driving with it.
+- **GPS measurement was validated against a real drive, and failed.** On 30
+  Nov 2026 the app made 35.2 miles of a real 25: forty per cent over, on the
+  day its own documentation promised it measured short. The cause was
+  measuring distance by comparing one reported position with the last, which
+  inflates every step by the position error and accumulates rather than
+  cancelling. It now reads the speed the GPS reports instead, which is derived
+  from Doppler shift and is unaffected by position noise; a simulation
+  reproducing the failure is a permanent test. **That fix has not itself been
+  driven yet**, so the figure to trust is still the one off the odometer until
+  it has.
 - **The database is not encrypted at rest.** It relies on Android's app
   sandbox and on whole-device encryption, which is on by default on modern
   Android. A rooted phone, or a device backup taken by someone with physical

@@ -155,11 +155,17 @@ and to show a notification. Both are needed:
 While it runs, the notification shows the miles so far. You can leave the app,
 open Maps, drive, and come back to a running measurement — it keeps going.
 
-**It measures a little short rather than a little long.** A phone's reported
-position wanders when it is sitting still, and counting that wander would
-inflate your mileage and so inflate your deduction. Anything that looks like
-noise is thrown away instead. Cutting a curved road into straight lines
-under-reads as well. You will not get a figure here larger than the truth.
+**It reads the speed your phone's GPS reports, rather than working out how far
+apart its positions were.** That distinction matters more than it sounds.
+Comparing positions counts the way a stationary phone's reported position
+wanders as if it were driving, and the errors pile up instead of cancelling —
+an earlier version of this app read **40% over** on a real 25-mile drive for
+exactly that reason. Speed comes from Doppler shift in the satellite signal and
+is not affected by it, and a parked car reports no speed at all.
+
+**Check it against your own odometer anyway.** Setup → Check the mileage
+measuring. That is how the 40% was found, and it is the only thing that can
+tell you the current version is right.
 
 When you stop, the app shows what it measured, how many positions it used, how
 many it threw away, and how long it took. If too few came through — a parking
