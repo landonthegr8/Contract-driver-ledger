@@ -9,6 +9,7 @@ import com.driverledger.core.model.FuelPurchase
 import com.driverledger.core.model.FuelUnit
 import com.driverledger.core.model.Shift
 import com.driverledger.core.model.Trip
+import com.driverledger.core.model.TripEndReason
 import com.driverledger.core.model.TripStatus
 import com.driverledger.core.model.Vehicle
 import com.driverledger.core.money.FuelEfficiency
@@ -81,6 +82,9 @@ fun TripEntity.toModel(): Trip = readingRecord("trip", id) {
         pickupMiles = pickupMilliMiles?.let(Miles::ofMilliMiles),
         actualMiles = actualMilliMiles?.let(Miles::ofMilliMiles),
         returnMiles = returnMilliMiles?.let(Miles::ofMilliMiles),
+        endReason = endReason?.let {
+            readEnum(TripEndReason.entries.toTypedArray(), it, "trip end reason", id)
+        },
         vehicleId = vehicleId,
         shiftId = shiftId,
         notes = notes,
@@ -193,6 +197,7 @@ fun Trip.toEntity(): TripEntity = TripEntity(
     pickupMilliMiles = pickupMiles?.milliMiles,
     actualMilliMiles = actualMiles?.milliMiles,
     returnMilliMiles = returnMiles?.milliMiles,
+    endReason = endReason?.name,
     vehicleId = vehicleId,
     shiftId = shiftId,
     notes = notes,

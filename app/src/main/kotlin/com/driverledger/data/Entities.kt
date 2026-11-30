@@ -69,6 +69,13 @@ data class TripEntity(
     /** The unpaid drive away afterwards. Nullable: unknown is not zero. */
     @ColumnInfo(name = "return_milli_miles") val returnMilliMiles: Long? = null,
 
+    /**
+     * Why a taken job ended before it was delivered. Added in schema 6 as
+     * nullable: null is every trip that ran normally, and every trip written
+     * before the app could tell the two kinds of termination apart.
+     */
+    @ColumnInfo(name = "end_reason") val endReason: String? = null,
+
     @ColumnInfo(name = "vehicle_id") val vehicleId: String?,
     @ColumnInfo(name = "shift_id") val shiftId: String?,
     val notes: String?,

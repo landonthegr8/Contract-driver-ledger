@@ -184,6 +184,32 @@ The form opens with the platform and the vehicle you used last time. It never
 pre-fills pay or mileage, because a wrong number that looks right is worse than
 an empty box.
 
+### When a job falls apart
+
+Two buttons, under **If the job falls apart** on the trip, and the difference
+between them is not only the money.
+
+- **Terminate — no pay.** Something anomalous happened and the job is simply
+  over. You usually get to keep whatever small thing you have, so there is no
+  drive back to anywhere, and there is no pay.
+- **Terminate with return — base pay only.** The items have to go back to the
+  store. The base pay stands, the tip does not, and **it costs you the drive
+  back**, which nobody pays for.
+
+The app asks about those return miles straight away, because when you press the
+button you have not driven them yet — they are the easiest miles in the whole
+job to forget, and they are entirely unpaid. The record-a-drive button points
+at the drive back rather than at a delivery that is not going to happen.
+
+Either way **the trip stays in your records.** You drove the miles and you
+spent the time, whatever came of it, and a job that vanished from the ledger
+would make your evening look better than it was. Both pay fields stay editable
+afterwards: the app fills in what normally happens, and you can see your own
+statement, which it cannot.
+
+Your spreadsheet gets a **How it ended** column, so you can count how often it
+happens and on which platform.
+
 ## Adding fuel
 
 **Price on the pump**, **how much went in**, and **odometer now** are all

@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -34,6 +35,7 @@ import androidx.activity.compose.BackHandler
 import com.driverledger.core.model.DeliveryService
 import com.driverledger.core.model.Ids
 import com.driverledger.core.model.Trip
+import com.driverledger.core.model.TripEndReason
 import com.driverledger.core.model.TripStatus
 import com.driverledger.core.model.TripTimes
 import com.driverledger.core.model.Vehicle
@@ -103,6 +105,7 @@ fun TripEditScreen(
     var pickupMiles by rememberSaveable { mutableStateOf("") }
     var returnMiles by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
+    var endReason by rememberSaveable { mutableStateOf<String?>(null) }
     var dirty by rememberSaveable { mutableStateOf(false) }
 
     // The id this form is editing, settled before anything is saved.
@@ -113,6 +116,8 @@ fun TripEditScreen(
     val workingTripId = rememberSaveable(tripId) { tripId ?: Ids.newId() }
 
     var confirmDelete by remember { mutableStateOf(false) }
+    // Which terminate button was pressed, while its confirmation is open.
+    var terminating by remember { mutableStateOf<TripEndReason?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
     LaunchedEffect(tripId) {
@@ -153,6 +158,7 @@ fun TripEditScreen(
                 returnMiles = trip.returnMiles?.toBigDecimal()?.stripTrailingZeros()
                     ?.toPlainString() ?: ""
                 notes = trip.notes ?: ""
+                endReason = trip.endReason?.name
             }
         } else {
             // Reuse of prior values: the platform and the car are almost
@@ -245,6 +251,12 @@ fun TripEditScreen(
     // Which drive the record button offers to measure: the first leg with
     // nothing in it, which is almost always the one about to be driven.
     val suggestedLeg = when {
+        // A job terminated with a return has exactly one drive left in it,
+        // and it is the drive back to the store. Suggesting the delivery leg
+        // here -- which is what the empty-box rule would do, since the
+        // delivery never happened -- would point at a drive that is not going
+        // to take place.
+        endReason == TripEndReason.TERMINATED_WITH_RETURN.name -> DriveLeg.RETURN
         pickupMiles.isBlank() -> DriveLeg.PICKUP
         actualMiles.isBlank() -> DriveLeg.DELIVERY
         else -> DriveLeg.RETURN
@@ -510,6 +522,38 @@ fun TripEditScreen(
                 )
             }
 
+            // Only for a job that was actually taken on. There is nothing to
+            // terminate about an offer that was declined or not decided.
+            if (status.wasAccepted) {
+                SectionCard(
+                    title = Strings.TERMINATE_SECTION,
+                    help = Strings.TERMINATE_HELP,
+                ) {
+                    val already = endReason?.let { name ->
+                        TripEndReason.entries.firstOrNull { it.name == name }
+                    }
+                    if (already != null) {
+                        com.driverledger.ui.KeyValueRow(
+                            label = Strings.TERMINATED_LABEL,
+                            value = already.label,
+                            emphasise = true,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { terminating = TripEndReason.TERMINATED_NO_PAY },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(Strings.TERMINATE_NO_PAY)
+                    }
+                    OutlinedButton(
+                        onClick = { terminating = TripEndReason.TERMINATED_WITH_RETURN },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(Strings.TERMINATE_WITH_RETURN)
+                    }
+                }
+            }
+
             SectionCard(title = "Anything else") {
                 PickerField(
                     label = Strings.FIELD_VEHICLE,
@@ -566,6 +610,9 @@ fun TripEditScreen(
                             returnMiles = Miles.parseOrNull(returnMiles),
                             vehicleId = vehicleId,
                             shiftId = existing?.shiftId ?: shiftId,
+                            endReason = endReason?.let { name ->
+                                TripEndReason.entries.firstOrNull { it.name == name }
+                            },
                             notes = notes.takeIf { it.isNotBlank() },
                             deletedAt = existing?.deletedAt,
                             createdAt = existing?.createdAt ?: offered,
@@ -597,6 +644,43 @@ fun TripEditScreen(
                 Text(Strings.SAVE)
             }
         }
+    }
+
+    terminating?.let { reason ->
+        val withReturn = reason == TripEndReason.TERMINATED_WITH_RETURN
+        ConfirmDialog(
+            title = if (withReturn) {
+                Strings.TERMINATE_RETURN_TITLE
+            } else {
+                Strings.TERMINATE_NO_PAY_TITLE
+            },
+            body = if (withReturn) Strings.TERMINATE_RETURN_BODY else Strings.TERMINATE_NO_PAY_BODY,
+            details = buildList {
+                if (withReturn) add(Strings.TERMINATE_RETURN_DRIVE)
+                add(Strings.TERMINATE_KEEPS_RECORD)
+            },
+            confirmLabel = Strings.TERMINATE_CONFIRM,
+            dismissLabel = Strings.CANCEL,
+            destructive = true,
+            onConfirm = {
+                terminating = null
+                endReason = reason.name
+                status = TripStatus.CANCELLED
+                // The tip goes either way; the base pay only goes when
+                // nothing was paid at all. Both are left editable, because
+                // the driver can see their own statement and this app cannot.
+                tips = "0"
+                if (!withReturn) {
+                    basePay = "0"
+                    incentives = "0"
+                }
+                if (completedAtText.isBlank()) {
+                    completedAtText = Format.dateField(Instant.now(), zone)
+                }
+                markDirty()
+            },
+            onDismiss = { terminating = null },
+        )
     }
 
     if (confirmDelete) {

@@ -36,7 +36,7 @@ check("all expected sheets present and in order", wb.sheetnames == expected, str
 ws = wb["Trips"]
 print(f"\nTrips: dims={ws.dimensions} max_row={ws.max_row} max_col={ws.max_column}")
 headers = [c.value for c in ws[1]]
-check("Trips has 50 columns", ws.max_column == 50, str(ws.max_column))
+check("Trips has 51 columns", ws.max_column == 51, str(ws.max_column))
 check("Trips has 13 data rows + header", ws.max_row == 14, str(ws.max_row))
 check("header row is bold", ws["A1"].font.bold is True)
 check("panes frozen below header", ws.freeze_panes == "A2", str(ws.freeze_panes))
@@ -49,7 +49,7 @@ for name in ["Trip id","Service","Status","Offered pay","Gross earnings",
              "Walked into store at","Minutes in store","Items","Seconds per item",
              "Pay per item","Mileage measured by phone",
              "Offer-stated minutes","Minutes over the offer's claim",
-             "Hourly the offer implied","Hourly it really paid"]:
+             "Hourly the offer implied","Hourly it really paid","How it ended"]:
     check(f'column "{name}" exists', name in headers)
 
 idx = {h: i+1 for i, h in enumerate(headers) if h}
@@ -218,6 +218,15 @@ if with_claim:
 silent = [c for c in claimed if c[1] is None]
 check("an offer that claimed no time leaves every one of those columns blank",
       all(c[2] is None and c[3] is None for c in silent), str(silent[:2]))
+
+# A job the driver called off part way through. Blank for every trip that ran
+# normally, which is all of them in this sample -- the column exists so the two
+# kinds of termination can be told apart, and a sample where everything went
+# wrong would not be a representative one.
+ended = [ws.cell(row=r, column=idx["How it ended"]).value for r in range(2, ws.max_row+1)]
+check("a trip that ran normally says nothing about ending early",
+      all(v is None for v in ended), str([v for v in ended if v]))
+check("the column is there to be filled in", "How it ended" in headers)
 
 measured = [ws.cell(row=r, column=idx["Mileage measured by phone"]).value
             for r in range(2, ws.max_row+1)]

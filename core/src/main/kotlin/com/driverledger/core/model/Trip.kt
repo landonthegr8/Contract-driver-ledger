@@ -48,6 +48,39 @@ enum class TripStatus {
 }
 
 /**
+ * How a job that was taken on ended before it was delivered.
+ *
+ * Both of these are the driver terminating the trip themselves, part way
+ * through, and they differ in exactly one thing: what the platform pays.
+ * Recorded as well as costed, because "how often am I having to return things,
+ * and on which platform" is a question worth being able to ask, and without
+ * this the two outcomes are indistinguishable afterwards except by the money.
+ */
+enum class TripEndReason(val label: String) {
+    /**
+     * Called it, got nothing, and kept whatever was in the car.
+     *
+     * Something went wrong that was nobody's fault to sort out, and the
+     * platform usually lets the driver keep whatever small thing they have
+     * rather than making them drive it anywhere. So there is no return drive
+     * here, and that is the real difference from the other one — not only
+     * that it paid nothing.
+     */
+    TERMINATED_NO_PAY("Terminated, no pay"),
+
+    /**
+     * Called it, and the items have to go back to the store.
+     *
+     * Pays the base and takes the tip away, and — the part that costs the
+     * driver twice — the drive back to the store still has to happen. Those
+     * miles are unpaid and they are real, so they belong in the return leg
+     * like any other driving, and the app has to catch them at the moment the
+     * job is terminated because that is before the drive has happened.
+     */
+    TERMINATED_WITH_RETURN("Terminated with return, base pay only"),
+}
+
+/**
  * A single offer and, if it was taken, the trip that came of it.
  *
  * Every money and distance field is an exact type, never a floating-point
@@ -152,6 +185,16 @@ data class Trip(
      */
     val returnMiles: Miles? = null,
 
+    /**
+     * Why a taken job ended before it was delivered, when it did.
+     *
+     * Null for anything that ran normally. Only meaningful on a cancelled
+     * trip, which is what a terminated one is: the miles were driven and
+     * whatever was paid counts, which is exactly what [TripStatus.CANCELLED]
+     * already means.
+     */
+    val endReason: TripEndReason? = null,
+
     val vehicleId: String? = null,
     val shiftId: String? = null,
     val notes: String? = null,
@@ -214,6 +257,9 @@ data class Trip(
                 "The shopping cannot start before the offer arrived"
             }
         }
+        require(endReason == null || status == TripStatus.CANCELLED) {
+            "Only a cancelled trip can say why it ended early"
+        }
         require(itemCount == null || itemCount >= 0) {
             "An order cannot have fewer than no items"
         }
@@ -233,6 +279,9 @@ data class Trip(
             }
         }
     }
+
+    /** True when the driver called the job off part way through. */
+    val wasTerminated: Boolean get() = endReason != null
 
     /** True when this was a shop-and-deliver order rather than a straight delivery. */
     val isShopAndDeliver: Boolean

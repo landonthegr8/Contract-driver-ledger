@@ -181,6 +181,7 @@ class MigrationTest {
                 // doing it in one pass removes the possibility rather than
                 // papering over it.
                 val tripColumns = buildList {
+                    if (version < 6) add("end_reason")
                     if (version < 5) add("offered_seconds")
                     if (version < 2) {
                         add("shopping_started_at")

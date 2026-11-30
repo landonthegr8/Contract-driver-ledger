@@ -70,6 +70,7 @@ object LedgerWorkbook {
         Column("Trip id", WIDE),
         Column("Service", NORMAL),
         Column("Status", NARROW),
+        Column("How it ended", WIDE),
         Column("Offered at", WIDE),
         Column("Offered at (UTC, ISO 8601)", WIDE),
         Column("Accepted at", WIDE),
@@ -146,6 +147,10 @@ object LedgerWorkbook {
             Cell.text(trip.id),
             Cell.text(ledger.serviceName(trip.serviceId)),
             Cell.text(trip.status.name),
+            // Blank unless the driver called the job off part way
+            // through, which is a different thing from a cancellation
+            // that came from the other end.
+            Cell.text(trip.endReason?.label),
             Cell.dateTime(local(trip.offeredAt, zone)),
             Cell.text(trip.offeredAt.toString()),
             Cell.dateTime(local(trip.acceptedAt, zone)),
@@ -513,6 +518,10 @@ object LedgerWorkbook {
             "Cost of driving home" to "Belongs to the shift, not to any one trip, so it is " +
                 "never shared across the trips. A period's net profit is therefore the sum of " +
                 "its trips' net profits LESS this figure and the one below.",
+            "How it ended" to "Blank for a job that ran normally. Otherwise it says " +
+                "which way the driver called it off: terminated for nothing, where the " +
+                "items usually stay in the car, or terminated with a return, which pays " +
+                "the base, takes the tip, and costs an unpaid drive back to the store.",
             "Hourly the offer implied" to "The platform's own two numbers divided by " +
                 "each other: the pay it advertised over the time it claimed the job would " +
                 "take. No platform shows this figure, and it is the one a driver is really " +

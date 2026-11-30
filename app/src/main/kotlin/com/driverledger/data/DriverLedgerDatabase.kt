@@ -50,7 +50,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 5
+        const val VERSION: Int = 6
         const val NAME: String = "driverledger.db"
 
         /**
@@ -157,6 +157,19 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration 5 to 6: why a taken job ended early.
+         *
+         * One nullable column on trips. Null is every trip that ran normally,
+         * and every trip written before the app could tell a job terminated
+         * for nothing from one terminated with a return.
+         */
+        private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN end_reason TEXT")
+            }
+        }
+
+        /**
          * Migrations from every earlier version, in order.
          *
          * A missing migration must fail loudly on a developer's machine rather
@@ -164,7 +177,13 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
          * destructive fallback below.
          */
         val MIGRATIONS: Array<androidx.room.migration.Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+            )
 
         fun build(context: Context): DriverLedgerDatabase =
             Room.databaseBuilder(context, DriverLedgerDatabase::class.java, NAME)

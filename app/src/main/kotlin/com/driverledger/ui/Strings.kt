@@ -245,6 +245,37 @@ object Strings {
     const val FIELD_COMPLETED_AT = "When you finished"
     const val OPTIONAL_HINT = "Leave blank if you do not know yet"
     const val STILL_NEEDED = "Still needed:"
+    // --- terminating a job part way through ---
+    const val TERMINATE_SECTION = "If the job falls apart"
+    const val TERMINATE_HELP =
+        "Two different things, and the difference is not only the money.\n\n" +
+            "TERMINATE, NO PAY is when something anomalous happens and the job is simply " +
+            "over. You usually get to keep whatever small thing you have, so there is no " +
+            "drive back to anywhere, and there is no pay.\n\n" +
+            "TERMINATE WITH RETURN is when the items have to go back to the store. That " +
+            "pays the base and takes the tip away — and it costs you the drive back, " +
+            "which nobody pays for at all. The app asks about those miles straight away, " +
+            "because when you press the button you have not driven them yet and they are " +
+            "the easiest miles in this job to forget.\n\n" +
+            "Either way the trip stays in your records. The driving was real and the time " +
+            "was real, whatever came of it."
+    const val TERMINATE_NO_PAY = "Terminate — no pay"
+    const val TERMINATE_WITH_RETURN = "Terminate with return — base pay only"
+    const val TERMINATE_NO_PAY_TITLE = "Terminate this job?"
+    const val TERMINATE_NO_PAY_BODY =
+        "The job ends here and nothing was paid for it."
+    const val TERMINATE_RETURN_TITLE = "Terminate and return the items?"
+    const val TERMINATE_RETURN_BODY =
+        "The job ends here. The base pay stands; the tip does not."
+    const val TERMINATE_RETURN_DRIVE =
+        "You still have to get these back to the store. That drive is unpaid and it is " +
+            "about to happen, so record it or put the miles in before you forget it."
+    const val TERMINATE_KEEPS_RECORD =
+        "The trip stays in your records either way. You drove the miles and you spent " +
+            "the time, whatever came of it."
+    const val TERMINATE_CONFIRM = "Terminate"
+    const val TERMINATED_LABEL = "How it ended"
+
     const val SAVE = "Save"
     const val CANCEL = "Cancel"
     const val DELETE = "Delete"
