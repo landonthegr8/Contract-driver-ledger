@@ -163,6 +163,9 @@ class MigrationTest {
             try {
                 // Undo each version above the one being asked for, newest
                 // first, so the file ends up as that version's build left it.
+                if (version < 4) {
+                    raw.rebuildWithout("shifts", listOf("unassigned_milli_miles"))
+                }
                 if (version < 3) {
                     raw.rebuildWithout("vehicles", listOf("tank_milli_units"))
                 }

@@ -281,6 +281,36 @@ one before it; the odometer did not move; the quantity is bigger than the tank;
 or the pair works out to an impossible economy. Your spreadsheet carries the
 same explanation in a **Why no mileage** column.
 
+## Driving that is on no trip
+
+**The run out to where the work is. Moving between zones. Cruising while you
+wait.** Every one of those miles costs you fuel and wear, and none of them is
+on any trip.
+
+When you end a shift the app asks for two figures, and they are different in
+kind:
+
+- **Miles driving home** — a judgement only you can make. Leave it blank if you
+  think of the run home as ordinary commuting, or if you did not go straight
+  home.
+- **Miles no trip covered** — not a judgement. You drove them because of the
+  work, during time you marked as working. Fill it in if you kept track.
+
+Both are costed the same way: fuel and your per-mile running costs, and nothing
+else. A per-trip charge makes no sense when no trip was being done, a per-hour
+charge would be billing you twice for time the shift already counts, and a
+standing charge is already shared out across your trips.
+
+They show up as their own lines, in the app and in the spreadsheet, and they
+come off the period's profit rather than being smeared across the trips. **A
+trip's own profit stays a property of that trip** — it is the number you use to
+judge the next offer, and it should never move because of something that
+happened between deliveries.
+
+Before this existed, the only place for those miles was inside the first trip's
+mileage to the pickup, which made that one trip look worse than it was and every
+other trip look better.
+
 ## Running costs
 
 Fuel is measured from your receipts and is not here. These are the costs that

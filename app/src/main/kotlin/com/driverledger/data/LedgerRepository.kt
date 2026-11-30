@@ -323,22 +323,31 @@ class LedgerRepository(
      * business mileage. Null is stored as null, never as zero, so the
      * difference between "none" and "not counted" survives into the export.
      */
-    suspend fun endOpenShift(homeMiles: Miles? = null): WriteOutcome = write("shift") {
+    suspend fun endOpenShift(
+        homeMiles: Miles? = null,
+        unassignedMiles: Miles? = null,
+    ): WriteOutcome = write("shift") {
         val open = database.shifts().openShift()
             ?: return@write WriteOutcome.Refused("No shift is running.")
         val now = clock()
         val ended = open.toModel().copy(
             endedAt = now,
             homeMiles = homeMiles,
+            unassignedMiles = unassignedMiles,
             updatedAt = now,
         )
         database.shifts().upsert(ended.toEntity())
+
+        fun plain(miles: Miles) = miles.toBigDecimal().stripTrailingZeros().toPlainString()
+        val counted = buildList {
+            if (homeMiles != null) add("${plain(homeMiles)} miles home")
+            if (unassignedMiles != null) add("${plain(unassignedMiles)} miles on no trip")
+        }
         WriteOutcome.Saved(
-            if (homeMiles != null) {
-                "Shift ended, with ${homeMiles.toBigDecimal().stripTrailingZeros().toPlainString()} " +
-                    "miles home counted."
-            } else {
+            if (counted.isEmpty()) {
                 "Shift ended."
+            } else {
+                "Shift ended, counting " + counted.joinToString(" and ") + "."
             }
         )
     }

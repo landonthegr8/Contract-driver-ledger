@@ -1,12 +1,12 @@
 package com.driverledger.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -42,7 +42,7 @@ import com.driverledger.core.calc.Summary
 import com.driverledger.core.money.Miles
 import com.driverledger.data.LedgerRepository
 import com.driverledger.data.WriteOutcome
-import com.driverledger.ui.DecimalField
+import com.driverledger.ui.ExplainedField
 import com.driverledger.ui.FigureTile
 import com.driverledger.ui.Format
 import com.driverledger.ui.KeyValueRow
@@ -161,10 +161,16 @@ fun DashboardScreen(
     if (endingShift) {
         EndShiftDialog(
             onDismiss = { endingShift = false },
-            onEnd = { milesHome ->
+            onEnd = { milesHome, milesOffTrip ->
                 endingShift = false
                 scope.launch {
-                    report(snackbarHostState, repository.endOpenShift(milesHome))
+                    report(
+                        snackbarHostState,
+                        repository.endOpenShift(
+                            homeMiles = milesHome,
+                            unassignedMiles = milesOffTrip,
+                        ),
+                    )
                 }
             },
         )
@@ -184,42 +190,60 @@ fun DashboardScreen(
 @Composable
 private fun EndShiftDialog(
     onDismiss: () -> Unit,
-    onEnd: (Miles?) -> Unit,
+    onEnd: (Miles?, Miles?) -> Unit,
 ) {
-    var miles by rememberSaveable { mutableStateOf("") }
-    val problem = miles.problemAsMiles()
+    var homeMiles by rememberSaveable { mutableStateOf("") }
+    var offTripMiles by rememberSaveable { mutableStateOf("") }
+    val homeProblem = homeMiles.problemAsMiles()
+    val offTripProblem = offTripMiles.problemAsMiles()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(Strings.END_SHIFT_TITLE) },
         text = {
-            Column {
-                Text(
-                    text = Strings.HOME_MILES_HELP,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(16.dp))
-                DecimalField(
+            // Both explanations live behind their "What's this?" buttons. They
+            // are each three paragraphs, and inline they would push the
+            // buttons off a phone screen -- which is exactly what happened
+            // once already, on the vehicle dialog.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ExplainedField(
                     label = Strings.FIELD_HOME_MILES,
-                    value = miles,
-                    onValueChange = { miles = it },
-                    problem = problem,
+                    value = homeMiles,
+                    onValueChange = { homeMiles = it },
+                    helpTitle = Strings.FIELD_HOME_MILES,
+                    helpBody = Strings.HOME_MILES_HELP,
                     supporting = Strings.HOME_MILES_HINT,
+                    problem = homeProblem,
+                )
+                ExplainedField(
+                    label = Strings.FIELD_OFFTRIP_MILES,
+                    value = offTripMiles,
+                    onValueChange = { offTripMiles = it },
+                    helpTitle = Strings.FIELD_OFFTRIP_MILES,
+                    helpBody = Strings.OFFTRIP_MILES_HELP,
+                    supporting = Strings.OFFTRIP_MILES_SHORT,
+                    problem = offTripProblem,
                 )
             }
         },
+        // One button that ends the shift, and one that goes back. The old
+        // dialog had "End shift" and "Don't count it", which with two fields
+        // would have meant "don't count" one of two different things.
         confirmButton = {
             TextButton(
-                enabled = problem == null && miles.isNotBlank(),
-                onClick = { onEnd(Miles.parseOrNull(miles)) },
+                enabled = homeProblem == null && offTripProblem == null,
+                onClick = {
+                    onEnd(Miles.parseOrNull(homeMiles), Miles.parseOrNull(offTripMiles))
+                },
             ) {
-                Text(Strings.END_SHIFT_WITH)
+                Text(Strings.END_SHIFT)
             }
         },
         dismissButton = {
-            TextButton(onClick = { onEnd(null) }) {
-                Text(Strings.END_SHIFT_WITHOUT)
-            }
+            TextButton(onClick = onDismiss) { Text(Strings.CANCEL) }
         },
     )
 }

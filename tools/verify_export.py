@@ -242,9 +242,35 @@ check("the count of fill-ups that did not measure is 1",
 ws = wb["Daily"]
 dh = {h: i+1 for i,h in enumerate([c.value for c in ws[1]]) if h}
 daily_net = [ws.cell(row=r, column=dh["Net profit"]).value for r in range(2, ws.max_row+1)]
-check("daily net adds up to the overall net", abs(sum(daily_net) + 8.54) < 0.005, str(daily_net))
+check("daily net adds up to the overall net", abs(sum(daily_net) + 11.34) < 0.005, str(daily_net))
 daily_all = [ws.cell(row=r, column=dh["All miles driven"]).value for r in range(2, ws.max_row+1)]
-check("daily miles add up to 110.900", abs(sum(daily_all) - 110.900) < 0.0005, str(daily_all))
+check("daily miles add up to 119.900", abs(sum(daily_all) - 119.900) < 0.0005, str(daily_all))
+
+# Driving that belonged to no trip: the run out, repositioning, cruising while
+# waiting. Costed like the drive home but kept on its own line, because
+# whether the drive home counts is a judgement and this is not.
+daily_offtrip = [ws.cell(row=r, column=dh["Off-trip miles (unpaid)"]).value or 0
+                 for r in range(2, ws.max_row+1)]
+check("exactly one day recorded off-trip driving",
+      sorted(daily_offtrip) == [0, 9.0], str(daily_offtrip))
+daily_offtrip_cost = [ws.cell(row=r, column=dh["Cost of off-trip driving"]).value or 0
+                      for r in range(2, ws.max_row+1)]
+check("the nine off-trip miles cost 2.80",
+      abs(sum(daily_offtrip_cost) - 2.80) < 0.005, str(daily_offtrip_cost))
+check("a day with no off-trip driving is costed nothing for it",
+      any(abs(c) < 0.0005 for c in daily_offtrip_cost), str(daily_offtrip_cost))
+
+ws_sh = wb["Shifts"]
+sh = {h: i+1 for i, h in enumerate([c.value for c in ws_sh[1]]) if h}
+check('Shifts column "Off-trip miles as recorded" exists',
+      "Off-trip miles as recorded" in sh)
+recorded = [ws_sh.cell(row=r, column=sh["Off-trip miles as recorded"]).value
+            for r in range(2, ws_sh.max_row+1)]
+# One shift recorded them, one did not, and "did not" is blank rather than 0:
+# a blank says nothing was recorded, a zero would claim none were driven.
+check("one shift records off-trip miles and the other leaves it blank",
+      sorted(str(v) for v in recorded) == ["9.0", "None"], str(recorded))
+ws = wb["Daily"]
 daily_home = [ws.cell(row=r, column=dh["Miles home (unpaid)"]).value or 0
               for r in range(2, ws.max_row+1)]
 check("exactly one day counted a drive home",

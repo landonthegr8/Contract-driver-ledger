@@ -150,12 +150,19 @@ object DemoData {
         // Saturday: stopped for groceries on the way, so the drive home is
         // deliberately left out rather than guessed at. Both cases appear in
         // the sample on purpose.
+        //
+        // It also carries off-trip miles: nine of them, driven out to where
+        // the work was before the first offer came in and repositioning
+        // afterwards. Those are not a judgement call the way the drive home
+        // is -- they happened because of the work -- so the sample shows one
+        // shift with them and one without.
         Shift(
             id = "shift-sat",
             startedAt = SATURDAY,
             endedAt = at(SATURDAY, 240),
             label = "Saturday dinner",
             homeMiles = null,
+            unassignedMiles = Miles.parse("9.0"),
             vehicleId = vehicle.id,
             notes = "Shopping on the way back, so not counting the drive home",
         ),

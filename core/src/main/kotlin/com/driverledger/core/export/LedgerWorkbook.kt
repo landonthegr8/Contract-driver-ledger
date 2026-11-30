@@ -290,6 +290,7 @@ object LedgerWorkbook {
         Column("Direct costs", NORMAL),
         Column("Standing charges", NORMAL),
         Column("Cost of driving home", NORMAL),
+        Column("Cost of off-trip driving", NORMAL),
         Column("Total overhead", NORMAL),
         Column("Net profit", NORMAL),
         Column("Net margin", NARROW),
@@ -297,6 +298,7 @@ object LedgerWorkbook {
         Column("Paid-leg miles", NORMAL),
         Column("Return miles (unpaid)", NORMAL),
         Column("Miles home (unpaid)", NORMAL),
+        Column("Off-trip miles (unpaid)", NORMAL),
         Column("All miles driven", NORMAL),
         Column("Unpaid share of miles", NORMAL),
         Column("Offer-stated miles", NORMAL),
@@ -324,6 +326,7 @@ object LedgerWorkbook {
         Cell.money(summary.directCosts),
         Cell.money(summary.standingCharges),
         Cell.money(summary.commuteCosts),
+        Cell.money(summary.offTripCosts),
         Cell.money(summary.totalOverhead),
         Cell.money(summary.netProfit),
         Cell.percent(summary.netMargin),
@@ -331,6 +334,7 @@ object LedgerWorkbook {
         Cell.miles(summary.actualMiles),
         Cell.miles(summary.returnMiles),
         Cell.miles(summary.commuteMiles),
+        Cell.miles(summary.offTripMiles),
         Cell.miles(summary.totalMiles),
         Cell.percent(summary.unpaidMileageShare),
         Cell.miles(summary.offerStatedMiles),
@@ -357,6 +361,7 @@ object LedgerWorkbook {
             Column("Started", WIDE),
             Column("Ended", WIDE),
             Column("Miles home as recorded", NORMAL),
+            Column("Off-trip miles as recorded", NORMAL),
         ) + SUMMARY_COLUMNS
         val zone = ledger.zone
         val rows = ledger.shiftSummaries().map { (shift, summary) ->
@@ -366,6 +371,9 @@ object LedgerWorkbook {
                 Cell.dateTime(local(shift.endedAt, zone)),
                 // Blank, not zero: blank means the driver chose not to count it.
                 Cell.miles(shift.homeMiles),
+                // Blank here means none were recorded, which is different from
+                // a shift on which none were driven.
+                Cell.miles(shift.unassignedMiles),
             ) + summaryRow(summary, shift.label ?: "Shift")
         }
         return Sheet(name = "Shifts", columns = columns, rows = rows)
@@ -493,7 +501,12 @@ object LedgerWorkbook {
                 "and the clock had stopped.",
             "Cost of driving home" to "Belongs to the shift, not to any one trip, so it is " +
                 "never shared across the trips. A period's net profit is therefore the sum of " +
-                "its trips' net profits LESS this figure.",
+                "its trips' net profits LESS this figure and the one below.",
+            "Cost of off-trip driving" to "Miles driven while logged on that no trip " +
+                "accounted for: the run out to where the work is, repositioning between jobs, " +
+                "and cruising while waiting for an offer. Costed at fuel and per-mile rules " +
+                "only, like the drive home, and kept separate from it because whether the " +
+                "drive home counts is a judgement the driver makes and this is not.",
             "Return miles" to "The unpaid drive after a delivery — back to a store, back to a " +
                 "waiting zone, or home at the end of the night. No platform counts these and " +
                 "no offer mentions them, but the fuel and the wear are real, so they are " +

@@ -47,15 +47,18 @@ class AggregationTest {
             overall.grossEarnings,
         )
 
-        // Costs are not. A drive home belongs to the night, not to any one
-        // trip, so it is added at this level and never smeared across trips.
-        // That is what keeps a trip's own profit a property of that trip.
+        // Costs are not. A drive home, and the driving between jobs that was
+        // on no trip at all, belong to the night rather than to any one trip,
+        // so both are added at this level and neither is ever smeared across
+        // the trips. That is what keeps a trip's own profit a property of
+        // that trip, unchanged by anything that happened before or after it.
+        val shiftCosts = overall.commuteCosts + overall.offTripCosts
         assertEquals(
-            ledger.trips.map { it.economics.totalOverhead }.sumOfMoney() + overall.commuteCosts,
+            ledger.trips.map { it.economics.totalOverhead }.sumOfMoney() + shiftCosts,
             overall.totalOverhead,
         )
         assertEquals(
-            ledger.trips.map { it.economics.netProfit }.sumOfMoney() - overall.commuteCosts,
+            ledger.trips.map { it.economics.netProfit }.sumOfMoney() - shiftCosts,
             overall.netProfit,
         )
     }

@@ -55,6 +55,15 @@ data class Summary(
      * count them. Zero when none were recorded.
      */
     val commuteCosts: Money,
+    /**
+     * What the driving that belonged to no trip cost: the run out to where
+     * the work is, repositioning between jobs, cruising while waiting.
+     *
+     * Kept apart from [commuteCosts] because the drive home is a judgement
+     * the driver makes and this is not — these miles were driven because of
+     * the work, during working time the driver marked themselves.
+     */
+    val offTripCosts: Money,
 
     // --- distance and time ---
     /** The unpaid drives to pickups. */
@@ -65,6 +74,8 @@ data class Summary(
     val returnMiles: Miles,
     /** The drives home at the end of a shift, where they were counted. */
     val commuteMiles: Miles,
+    /** Miles driven on shift that no trip accounted for. */
+    val offTripMiles: Miles,
     val offerStatedMiles: Miles,
     val onTripTime: Duration,
     val clockedTime: Duration?,
@@ -78,12 +89,14 @@ data class Summary(
      * also carries the drives home, which belong to a shift rather than to any
      * one trip. The identity is
      *
-     *     netProfit = sum(each trip's netProfit) − commuteCosts
+     *     netProfit = sum(each trip's netProfit) − commuteCosts − offTripCosts
      *
      * which is why a trip's own profit stays a property of that trip and never
-     * shifts because of something that happened after the last delivery.
+     * shifts because of something that happened between deliveries or after
+     * the last one.
      */
-    val totalOverhead: Money get() = directCosts + standingCharges + commuteCosts
+    val totalOverhead: Money
+        get() = directCosts + standingCharges + commuteCosts + offTripCosts
     val netProfit: Money get() = grossEarnings - totalOverhead
     val netProfitBeforeStandingCharges: Money get() = grossEarnings - directCosts
 
@@ -93,10 +106,15 @@ data class Summary(
      * This is the figure the per-mile rates divide by, and the one that
      * matches an odometer.
      */
-    val totalMiles: Miles get() = pickupMiles + actualMiles + returnMiles + commuteMiles
+    val totalMiles: Miles
+        get() = pickupMiles + actualMiles + returnMiles + commuteMiles + offTripMiles
 
-    /** Every mile nobody paid for: to the pickups, away again, and home. */
-    val unpaidMiles: Miles get() = pickupMiles + returnMiles + commuteMiles
+    /**
+     * Every mile nobody paid for: to the pickups, away again, home, and all
+     * the driving between jobs that was on no trip at all.
+     */
+    val unpaidMiles: Miles
+        get() = pickupMiles + returnMiles + commuteMiles + offTripMiles
 
     /**
      * How many miles further the paid legs turned out to be than advertised.

@@ -52,8 +52,20 @@ object Strings {
             "If you did detour, you can enter just the part that was the direct route " +
             "home. Whatever you enter is costed for fuel and wear like any other mile; " +
             "whatever you leave out is left out completely."
-    const val END_SHIFT_WITHOUT = "Don't count it"
-    const val END_SHIFT_WITH = "End shift"
+    const val END_SHIFT = "End shift"
+    const val FIELD_OFFTRIP_MILES = "Miles no trip covered"
+    const val OFFTRIP_MILES_SHORT = "The run out, repositioning, waiting about"
+    const val OFFTRIP_MILES_HELP =
+        "Miles you drove while logged on that are not on any trip: the run out to " +
+            "where the work is, moving between zones, and cruising while you wait for " +
+            "an offer.\n\n" +
+            "They cost you fuel and wear like every other mile, and until now there was " +
+            "nowhere to put them — the only option was to bury them in the first trip's " +
+            "mileage to the pickup, which makes that one trip look worse than it was and " +
+            "every other trip look better.\n\n" +
+            "Unlike the drive home, this is not a judgement call. You drove them because " +
+            "of the work, during the time you marked as working. Leave it blank if you " +
+            "did not drive any, or did not keep track."
     const val COST_OF_DRIVING_HOME = "Driving home"
     const val RECORD_OFFER = "Record an offer"
     const val ADD_FUEL = "Add fuel"

@@ -52,8 +52,8 @@ class DemoFiguresTest {
         assertEquals(Money.parse("34.54"), overall.directCosts)
         assertEquals(Money.parse("46.00"), overall.standingCharges)
         assertEquals(Money.parse("2.60"), overall.commuteCosts)
-        assertEquals(Money.parse("83.14"), overall.totalOverhead)
-        assertEquals(Money.parse("-8.54"), overall.netProfit)
+        assertEquals(Money.parse("85.94"), overall.totalOverhead)
+        assertEquals(Money.parse("-11.34"), overall.netProfit)
     }
 
     @Test
@@ -65,12 +65,14 @@ class DemoFiguresTest {
         // away afterwards — it loses 8.54. Same pay, same offers; the
         // difference is 48.4 miles of fuel and wear that nobody paid for.
         val honest = ledger.overall()
-        assertEquals(Money.parse("-8.54"), honest.netProfit)
+        assertEquals(Money.parse("-11.34"), honest.netProfit)
         assertTrue(honest.netProfit.isNegative)
 
         val paidLegsOnly = Ledger.build(
             trips = DemoData.trips.map { it.copy(pickupMiles = null, returnMiles = null) },
-            shifts = DemoData.shifts.map { it.copy(homeMiles = null) },
+            shifts = DemoData.shifts.map {
+                it.copy(homeMiles = null, unassignedMiles = null)
+            },
             services = DemoData.services,
             vehicles = DemoData.vehicles,
             fuelPurchases = DemoData.fuelPurchases,
@@ -80,7 +82,7 @@ class DemoFiguresTest {
 
         assertEquals(Money.parse("9.05"), paidLegsOnly.netProfit)
         assertEquals(
-            Money.parse("17.59"),
+            Money.parse("20.39"),
             paidLegsOnly.netProfit - honest.netProfit,
         )
         // Gross pay is identical; only the cost of earning it changed.
@@ -94,7 +96,7 @@ class DemoFiguresTest {
         val overall = ledger.overall()
         assertEquals(Money.parse("90.20"), overall.offeredPay)
         assertEquals(Money.parse("74.60"), overall.grossEarnings)
-        assertEquals(Money.parse("-8.54"), overall.netProfit)
+        assertEquals(Money.parse("-11.34"), overall.netProfit)
     }
 
     @Test
@@ -112,18 +114,21 @@ class DemoFiguresTest {
         assertEquals(Miles.parse("54.1"), overall.actualMiles)
         assertEquals(Miles.parse("26.3"), overall.returnMiles)
         assertEquals(Miles.parse("8.4"), overall.commuteMiles)
-        assertEquals(Miles.parse("110.9"), overall.totalMiles)
-        assertEquals(Miles.parse("56.8"), overall.unpaidMiles)
+        // Driven on shift and on no trip: out to where the work was, and
+        // repositioning afterwards.
+        assertEquals(Miles.parse("9.0"), overall.offTripMiles)
+        assertEquals(Miles.parse("119.9"), overall.totalMiles)
+        assertEquals(Miles.parse("65.8"), overall.unpaidMiles)
 
-        // More than half of every mile driven was unpaid. The offers mentioned
-        // 49.5 miles; the car did 110.9.
-        assertEquals(BigDecimal("0.5122"), overall.unpaidMileageShare)
+        // Well over half of every mile driven was unpaid. The offers mentioned
+        // 49.5 miles; the car did 119.9.
+        assertEquals(BigDecimal("0.5488"), overall.unpaidMileageShare)
         assertTrue(overall.totalMiles > overall.offerStatedMiles + overall.offerStatedMiles)
 
         // The legs add up, and so do the per-trip figures.
         assertEquals(
             overall.pickupMiles + overall.actualMiles + overall.returnMiles +
-                overall.commuteMiles,
+                overall.commuteMiles + overall.offTripMiles,
             overall.totalMiles,
         )
         // Only trips that were actually driven contribute miles. A declined
@@ -131,7 +136,7 @@ class DemoFiguresTest {
         // billable miles at all.
         assertEquals(
             Miles.sum(ledger.trips.mapNotNull { it.economics.billableMiles }) +
-                overall.commuteMiles,
+                overall.commuteMiles + overall.offTripMiles,
             overall.totalMiles,
         )
         assertTrue(
@@ -145,13 +150,13 @@ class DemoFiguresTest {
     @Test
     fun `the rates a driver would actually look at`() {
         val overall = ledger.overall()
-        assertEquals(BigDecimal("-0.1145"), overall.netMargin)
+        assertEquals(BigDecimal("-0.1520"), overall.netMargin)
         assertEquals(BigDecimal("0.7500"), overall.acceptanceRate)
         assertEquals(Duration.ofHours(8).plusMinutes(45), overall.hourlyWindow)
         assertEquals(HourlyBasis.CLOCKED, overall.hourlyBasis)
-        assertEquals(BigDecimal("-0.98"), overall.netPerHour!!.toBigDecimal(2))
-        // Divided by all 110.9 miles, not just the 54.1 that were paid for.
-        assertEquals(BigDecimal("-0.0770"), overall.netPerMile!!.toBigDecimal(4))
+        assertEquals(BigDecimal("-1.30"), overall.netPerHour!!.toBigDecimal(2))
+        // Divided by all 119.9 miles, not just the 54.1 that were paid for.
+        assertEquals(BigDecimal("-0.0946"), overall.netPerMile!!.toBigDecimal(4))
     }
 
     @Test
@@ -176,8 +181,12 @@ class DemoFiguresTest {
         // whole of the difference between this and the figures before the
         // shopping could be written down. It also takes Saturday from seven
         // cents of profit to nothing at all, which is the honest answer.
-        assertEquals(Money.parse("32.50"), saturday.totalOverhead)
-        assertEquals(Money.ZERO, saturday.netProfit)
+        // Saturday also carries nine miles driven on shift and on no trip,
+        // which cost 2.80 in fuel and per-mile wear and take the day from
+        // breaking even to a small loss. They were always being driven; this
+        // is the first version of the app with anywhere to put them.
+        assertEquals(Money.parse("35.30"), saturday.totalOverhead)
+        assertEquals(Money.parse("-2.80"), saturday.netProfit)
 
         assertEquals(ledger.overall().netProfit, friday.netProfit + saturday.netProfit)
     }

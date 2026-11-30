@@ -114,6 +114,12 @@ data class ShiftEntity(
      * the driver chose not to count it, not that it was zero.
      */
     @ColumnInfo(name = "home_milli_miles") val homeMilliMiles: Long? = null,
+    /**
+     * Miles driven on shift that no trip accounted for. Added in schema 4 as
+     * nullable, so every shift written by an earlier schema reads back as
+     * "none recorded", which is what it was.
+     */
+    @ColumnInfo(name = "unassigned_milli_miles") val unassignedMilliMiles: Long? = null,
     @ColumnInfo(name = "vehicle_id") val vehicleId: String?,
     val notes: String?,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,

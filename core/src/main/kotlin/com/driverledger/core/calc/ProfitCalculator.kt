@@ -74,8 +74,9 @@ class ProfitCalculator(
         shifts.map { shift -> computeShift(shift) }
 
     private fun computeShift(shift: Shift): ShiftEconomics {
-        val miles = shift.homeMiles
-        if (miles == null || !miles.isPositive) return ShiftEconomics.none(shift.id)
+        val home = shift.homeMiles?.takeIf { it.isPositive }
+        val offTrip = shift.unassignedMiles?.takeIf { it.isPositive }
+        if (home == null && offTrip == null) return ShiftEconomics.none(shift.id)
 
         val warnings = linkedSetOf<CalculationWarning>()
         val vehicleId = shift.vehicleId ?: defaultVehicleId
@@ -84,42 +85,50 @@ class ProfitCalculator(
         val moment = shift.endedAt ?: shift.startedAt
         val date = Periods.dateOf(moment, zone)
 
-        val lines = mutableListOf<CostLine>()
-
         val fuelRate = if (vehicleId == null) {
             warnings.add(CalculationWarning.NO_VEHICLE)
             FuelRate.UNAVAILABLE
         } else {
             fuelModels[vehicleId]?.rateAt(moment) ?: FuelRate.UNAVAILABLE
         }
-        if (fuelRate.source == FuelCostSource.UNAVAILABLE) {
-            if (vehicleId != null) warnings.add(CalculationWarning.FUEL_COST_UNAVAILABLE)
-        } else {
-            lines.add(
-                CostLine(
-                    label = TripEconomics.FUEL_LABEL,
-                    amount = fuelRate.costPerMile.costOf(miles),
-                    basis = CostBasis.PER_MILE,
-                    ruleId = null,
-                )
-            )
+        if (fuelRate.source == FuelCostSource.UNAVAILABLE && vehicleId != null) {
+            warnings.add(CalculationWarning.FUEL_COST_UNAVAILABLE)
         }
 
-        // Only per-mile rules apply. No trip was being done, so a per-trip
-        // cost makes no sense; the clock had stopped, so neither does a
+        // The same arithmetic for both kinds of mile, run twice rather than on
+        // the total, so each stays a separate line. Only per-mile rules apply:
+        // no trip was being done, so a per-trip cost makes no sense; the
+        // shift's own duration already counts the time, so neither does a
         // per-hour one; and a standing charge is already shared across trips.
-        for (rule in rules.filter { it.appliesOn(date, vehicleId) }) {
-            if (rule.basis != CostBasis.PER_MILE) continue
-            val rate = rule.perMile ?: continue
-            if (rate.isZero) continue
-            lines.add(CostLine(rule.label, rate.costOf(miles), rule.basis, rule.id))
+        fun linesFor(miles: Miles?): List<CostLine> {
+            if (miles == null) return emptyList()
+            val lines = mutableListOf<CostLine>()
+            if (fuelRate.source != FuelCostSource.UNAVAILABLE) {
+                lines.add(
+                    CostLine(
+                        label = TripEconomics.FUEL_LABEL,
+                        amount = fuelRate.costPerMile.costOf(miles),
+                        basis = CostBasis.PER_MILE,
+                        ruleId = null,
+                    )
+                )
+            }
+            for (rule in rules.filter { it.appliesOn(date, vehicleId) }) {
+                if (rule.basis != CostBasis.PER_MILE) continue
+                val rate = rule.perMile ?: continue
+                if (rate.isZero) continue
+                lines.add(CostLine(rule.label, rate.costOf(miles), rule.basis, rule.id))
+            }
+            return lines.toList()
         }
 
         return ShiftEconomics(
             shiftId = shift.id,
-            homeMiles = miles,
+            homeMiles = home,
+            unassignedMiles = offTrip,
             fuelRate = fuelRate,
-            costLines = lines.toList(),
+            homeCostLines = linesFor(home),
+            unassignedCostLines = linesFor(offTrip),
             warnings = warnings,
         )
     }

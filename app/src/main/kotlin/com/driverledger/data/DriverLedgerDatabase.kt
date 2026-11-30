@@ -50,7 +50,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
     abstract fun driveRecordings(): DriveRecordingDao
 
     companion object {
-        const val VERSION: Int = 3
+        const val VERSION: Int = 4
         const val NAME: String = "driverledger.db"
 
         /**
@@ -131,6 +131,18 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration 3 to 4: the miles no trip claimed.
+         *
+         * One nullable column on shifts. A shift written by schema 3 reads
+         * back with none recorded, which is exactly what it had.
+         */
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shifts ADD COLUMN unassigned_milli_miles INTEGER")
+            }
+        }
+
+        /**
          * Migrations from every earlier version, in order.
          *
          * A missing migration must fail loudly on a developer's machine rather
@@ -138,7 +150,7 @@ abstract class DriverLedgerDatabase : RoomDatabase() {
          * destructive fallback below.
          */
         val MIGRATIONS: Array<androidx.room.migration.Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun build(context: Context): DriverLedgerDatabase =
             Room.databaseBuilder(context, DriverLedgerDatabase::class.java, NAME)

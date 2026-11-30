@@ -155,11 +155,13 @@ object Aggregator {
             directCosts = economics.map { it.directCosts }.sumOfMoney(),
             standingCharges = economics.map { it.standingCharges }.sumOfMoney(),
             commuteCosts = shiftEconomics.map { it.commuteCost }.sumOfMoney(),
+            offTripCosts = shiftEconomics.map { it.offTripCost }.sumOfMoney(),
 
             pickupMiles = Miles.sum(earning.mapNotNull { it.trip.pickupMiles }),
             actualMiles = Miles.sum(earning.mapNotNull { it.trip.actualMiles }),
             returnMiles = Miles.sum(earning.mapNotNull { it.trip.returnMiles }),
             commuteMiles = Miles.sum(shiftEconomics.mapNotNull { it.homeMiles }),
+            offTripMiles = Miles.sum(shiftEconomics.mapNotNull { it.unassignedMiles }),
             offerStatedMiles = Miles.sum(earning.mapNotNull { it.trip.offeredMiles }),
             onTripTime = earning.mapNotNull { it.economics.duration }
                 .fold(Duration.ZERO) { acc, d -> acc.plus(d) },

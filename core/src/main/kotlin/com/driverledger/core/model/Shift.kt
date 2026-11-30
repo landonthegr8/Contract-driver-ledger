@@ -43,6 +43,28 @@ data class Shift(
      */
     val homeMiles: Miles? = null,
 
+    /**
+     * Miles driven while logged on that no trip accounted for.
+     *
+     * The run out to where the work is, repositioning between jobs, cruising
+     * while waiting for an offer. Every one of them costs fuel and wear, none
+     * of them is on any trip, and before this field existed none of them was
+     * anywhere at all — a driver could only hide them inside the first trip's
+     * mileage to the pickup, which overstates that one trip and understates
+     * the rest.
+     *
+     * Unlike [homeMiles] this is not a judgement call. The driving happened
+     * because of the work, during the working time the driver themselves
+     * marked. It is kept separate from the drive home for exactly that
+     * reason, so a figure nobody has to decide about is never mixed in with
+     * one they do.
+     *
+     * Costed at the fuel rate and the per-mile rules, like any other mile.
+     * Per-trip and per-hour costs do not apply: no trip was being done, and
+     * the clock is already counted by the shift's own duration.
+     */
+    val unassignedMiles: Miles? = null,
+
     val vehicleId: String? = null,
     val notes: String? = null,
     val deletedAt: Instant? = null,
@@ -56,6 +78,9 @@ data class Shift(
         }
         require(homeMiles == null || !homeMiles.isNegative) {
             "Mileage driving home cannot be negative"
+        }
+        require(unassignedMiles == null || !unassignedMiles.isNegative) {
+            "Mileage driven off-trip cannot be negative"
         }
         if (endedAt != null) {
             require(!endedAt.isBefore(startedAt)) { "A shift cannot end before it starts" }
