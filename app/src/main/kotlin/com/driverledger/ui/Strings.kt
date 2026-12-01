@@ -268,6 +268,135 @@ object Strings {
     const val USE_SHIFT_MILES = "Use the %s measured since you started"
     const val SHIFT_MILES_NONE = "Nothing measured on this shift yet"
 
+    // --- how to use this ---
+    const val HOWTO_TITLE = "How to use this"
+    const val HOWTO_INTRO =
+        "In the order you will actually do it. The first four take about five minutes " +
+            "and you only do them once."
+
+    const val HOWTO_SETUP_HEADING = "Before your first shift"
+
+    const val HOWTO_1_TITLE = "1. Tell it about your car"
+    const val HOWTO_1_BODY =
+        "Setup → Your vehicles. Give it a name, the miles per gallon you expect, and " +
+            "the size of the tank if you know it.\n\n" +
+            "Use the CITY figure for the mpg, not the combined or highway one — " +
+            "delivery work is city driving, and the highway number would make your " +
+            "costs look better than they are from day one. It is only used until the " +
+            "app has measured your real economy from two fill-ups."
+
+    const val HOWTO_2_TITLE = "2. Set what your car costs to run"
+    const val HOWTO_2_BODY =
+        "Setup → Running costs. The app starts with rough placeholder numbers, and " +
+            "they are almost certainly not yours. Insurance, maintenance, tyres, " +
+            "depreciation.\n\n" +
+            "This is the difference between knowing what you earned and knowing what " +
+            "you kept. Every \"What's this?\" on that screen explains what the figure " +
+            "means and how it is charged."
+
+    const val HOWTO_3_TITLE = "3. Turn off the platforms you do not work"
+    const val HOWTO_3_BODY =
+        "Setup → Platforms you work. The app ships with eleven. Turn off the ones you " +
+            "never use and they stop cluttering the list when you record an offer.\n\n" +
+            "Add any it has never heard of. Nothing is ever deleted, so a platform you " +
+            "turn off keeps every trip you already recorded for it."
+
+    const val HOWTO_4_TITLE = "4. Check the mileage measuring"
+    const val HOWTO_4_BODY =
+        "Setup → Check the mileage measuring. Drive ten miles or more with it running, " +
+            "then put in what your odometer or trip meter said.\n\n" +
+            "Do this before you rely on a measured figure for anything. An earlier " +
+            "version of this app read 40% over on a real drive and the only reason " +
+            "anybody found out was a check like this one. A few per cent either way is " +
+            "fine; a long reading is not, and means the measuring should not be trusted " +
+            "on that phone."
+
+    const val HOWTO_SHIFT_HEADING = "Every time you work"
+
+    const val HOWTO_5_TITLE = "5. Press Start shift when you set off"
+    const val HOWTO_5_BODY =
+        "Today → Start shift. This does two things: it starts the clock that your " +
+            "hourly figures are worked out from, and it starts measuring your mileage " +
+            "— before you have an offer, because the drive out to where the work is " +
+            "costs you fuel just the same.\n\n" +
+            "A notice stays on screen the whole time it is measuring. Expect to want a " +
+            "car charger."
+
+    const val HOWTO_6_TITLE = "6. Record each offer as it comes in"
+    const val HOWTO_6_BODY =
+        "Today → Record an offer. Three things matter at the time: which platform, " +
+            "when it came in, and what it offered. That is a few seconds at a red " +
+            "light.\n\n" +
+            "Everything else can wait. Record the ones you TURN DOWN as well — they are " +
+            "what make an acceptance rate mean anything, and they cost you nothing to " +
+            "decline."
+
+    const val HOWTO_7_TITLE = "7. Fill in the rest when you can"
+    const val HOWTO_7_BODY =
+        "What it really paid. How far you actually drove — all three legs, because a " +
+            "platform only pays for the middle one. The minutes the offer claimed, if " +
+            "you want to see how far off it was.\n\n" +
+            "If an offer came in while you were already driving, the record panel " +
+            "offers you the miles measured since the shift started for the drive to the " +
+            "pickup. Nothing is required and a blank stays unknown rather than becoming " +
+            "a zero."
+
+    const val HOWTO_8_TITLE = "8. If the job falls apart"
+    const val HOWTO_8_BODY =
+        "Two buttons on the trip. Terminate with no pay is when it is simply over and " +
+            "you keep whatever you have. Terminate with return is when the items go " +
+            "back to the store, which pays the base, takes the tip, and costs you the " +
+            "unpaid drive back — so record that drive before you forget it.\n\n" +
+            "Either way the trip stays in your records. You drove the miles whatever " +
+            "came of it."
+
+    const val HOWTO_9_TITLE = "9. Every fill-up, with the odometer"
+    const val HOWTO_9_BODY =
+        "Fuel → the + button. Price on the pump, how much went in, and the odometer " +
+            "reading.\n\n" +
+            "The odometer is the one that matters. Two full tanks with odometer " +
+            "readings is what lets the app work out what fuel really costs you a mile, " +
+            "instead of using the figure you guessed."
+
+    const val HOWTO_10_TITLE = "10. End the shift when you are done"
+    const val HOWTO_10_BODY =
+        "Today → End shift. It asks two things, and they are different in kind.\n\n" +
+            "Miles driving home is a judgement only you can make — leave it blank if " +
+            "you think of it as commuting. Miles no trip covered is not a judgement, " +
+            "and the app fills it in from what it measured if you let it."
+
+    const val HOWTO_AFTER_HEADING = "Afterwards"
+
+    const val HOWTO_11_TITLE = "11. Read the figures"
+    const val HOWTO_11_BODY =
+        "Today shows what you kept after costs, not just what you were paid, and will " +
+            "switch between today, this week, this month and all time.\n\n" +
+            "Anything the app could not work out shows as a dash with a reason, never " +
+            "as a zero. A dash means it does not know; a zero would be a claim."
+
+    const val HOWTO_12_TITLE = "12. Export, and treat it as your backup"
+    const val HOWTO_12_BODY =
+        "Setup → Your data → Export. Every record and every figure, in a spreadsheet " +
+            "that opens anywhere.\n\n" +
+            "There is no cloud copy of any of this. If the phone goes in a puddle, the " +
+            "export is what you have. Do it every week or two.\n\n" +
+            "Be clear-eyed about what it is: a complete record you can read, not a " +
+            "one-press restore. Bringing it back in gives you the trips, not the fuel " +
+            "receipts, shifts or costs."
+
+    const val HOWTO_WONT_HEADING = "What it will not do"
+    const val HOWTO_WONT_BODY =
+        "It will not read your trips off DoorDash or Spark. No platform offers a " +
+            "documented way to do that, and anything claiming otherwise is reading your " +
+            "screen, holding your password, or guessing. This app has no internet " +
+            "permission at all, so it could not send your records anywhere even if it " +
+            "were asked to.\n\n" +
+            "It will not tell you whether a particular offer is worth taking. It tells " +
+            "you what the last hundred were worth once everything was paid for, which " +
+            "is the part nobody else will tell you."
+
+    const val HOWTO_OPEN = "How to use this"
+
     // --- checking the measuring ---
     const val CHECK_TITLE = "Check the mileage measuring"
     const val CHECK_INTRO =

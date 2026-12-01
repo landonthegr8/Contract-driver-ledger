@@ -10,6 +10,11 @@
 4. **Look at Today** to see what you actually kept.
 5. **Export a spreadsheet** now and then. That is your only backup.
 
+If you would rather be walked through it in order, the app has the same thing
+built in: the **?** at the top of the Today screen opens twelve numbered steps,
+from setting up your car to reading the figures. It is also the first card in
+Setup. Everything below is the long version of that.
+
 ---
 
 ## What the app is for
@@ -60,8 +65,9 @@ measured across it, and the fuel cost per mile that came out.
 
 ### Setup
 
-Running costs, your data (export, import, delete everything), and a plain note
-about why there is no automatic sync.
+How to use this (the numbered walk-through), the platforms you work, your
+vehicles, the mileage check, running costs, your data (export, import, delete
+everything), and a plain note about why there is no automatic sync.
 
 ---
 

@@ -1,22 +1,24 @@
 package com.driverledger.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,8 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.collectAsState
 import com.driverledger.core.calc.Aggregator
 import com.driverledger.core.calc.HourlyBasis
 import com.driverledger.core.calc.Ledger
@@ -42,9 +45,7 @@ import com.driverledger.core.calc.Summary
 import com.driverledger.core.money.Miles
 import com.driverledger.data.LedgerRepository
 import com.driverledger.data.WriteOutcome
-import kotlinx.coroutines.flow.emptyFlow
 import com.driverledger.track.DriveRecorder
-import androidx.compose.ui.platform.LocalContext
 import com.driverledger.ui.ExplainedField
 import com.driverledger.ui.FigureTile
 import com.driverledger.ui.Format
@@ -55,6 +56,7 @@ import com.driverledger.ui.Strings
 import com.driverledger.ui.WarningBanner
 import com.driverledger.ui.lossColor
 import com.driverledger.ui.profitColor
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /** Which stretch of time the dashboard is showing. */
@@ -84,6 +86,7 @@ fun DashboardScreen(
     onRecordOffer: () -> Unit,
     onAddFuel: () -> Unit,
     onSeeRecords: () -> Unit,
+    onOpenHowTo: () -> Unit,
 ) {
     var period by rememberSaveable { mutableStateOf(DashboardPeriod.TODAY) }
     val scope = rememberCoroutineScope()
@@ -99,7 +102,21 @@ fun DashboardScreen(
     val measuredSoFar by (measuredFlow ?: emptyFlow()).collectAsState(initial = Miles.ZERO)
 
     Column {
-        TopAppBar(title = { Text(Strings.DASHBOARD_TITLE) })
+        TopAppBar(
+            title = { Text(Strings.DASHBOARD_TITLE) },
+            // On this screen rather than buried in Setup: this is where
+            // somebody who has just installed the app is standing, and the
+            // thing they need is not a field explained but an order of
+            // operations.
+            actions = {
+                IconButton(onClick = onOpenHowTo) {
+                    Icon(
+                        imageVector = Icons.Filled.HelpOutline,
+                        contentDescription = Strings.HOWTO_TITLE,
+                    )
+                }
+            },
+        )
 
         LedgerContent(repository = repository) { ledger ->
             val summary = summaryFor(ledger, period)
@@ -137,6 +154,14 @@ fun DashboardScreen(
                         com.driverledger.ui.EmptyState(
                             title = Strings.NO_RECORDS_YET,
                             body = Strings.NO_RECORDS_BODY,
+                            // Not a second "Record an offer", which is the
+                            // note above: a way out for somebody who does not
+                            // yet know what to record or in what order.
+                            action = {
+                                TextButton(onClick = onOpenHowTo) {
+                                    Text(Strings.HOWTO_OPEN)
+                                }
+                            },
                         )
                     }
                 } else {

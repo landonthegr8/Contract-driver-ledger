@@ -72,6 +72,7 @@ class DashboardUiTest {
                     onRecordOffer = onRecordOffer,
                     onAddFuel = {},
                     onSeeRecords = {},
+                    onOpenHowTo = {},
                 )
             }
         }

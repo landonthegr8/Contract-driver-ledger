@@ -28,6 +28,7 @@ import com.driverledger.ui.Strings
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(
+    onOpenHowTo: () -> Unit,
     onOpenServices: () -> Unit,
     onOpenVehicles: () -> Unit,
     onOpenMeasuringCheck: () -> Unit,
@@ -42,6 +43,19 @@ fun SetupScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // First, because the order of everything below it is the one
+            // thing a new driver cannot work out by looking.
+            SectionCard(title = Strings.HOWTO_TITLE) {
+                Text(
+                    text = Strings.HOWTO_INTRO,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onOpenHowTo, modifier = Modifier.fillMaxWidth()) {
+                    Text(Strings.HOWTO_OPEN)
+                }
+            }
+
             SectionCard(title = Strings.SERVICES_TITLE) {
                 Text(
                     text = Strings.SERVICES_INTRO,
