@@ -337,9 +337,9 @@ object Strings {
             "platform only pays for the middle one. The minutes the offer claimed, if " +
             "you want to see how far off it was.\n\n" +
             "If an offer came in while you were already driving, the record panel " +
-            "offers you the miles measured since the shift started for the drive to the " +
-            "pickup. Nothing is required and a blank stays unknown rather than becoming " +
-            "a zero."
+            "offers you the miles measured since the shift started. Say which drive " +
+            "they belong to and take them — usually the run to the pickup. Nothing here " +
+            "is required, and a blank stays unknown rather than becoming a zero."
 
     const val HOWTO_8_TITLE = "8. If the job falls apart"
     const val HOWTO_8_BODY =
