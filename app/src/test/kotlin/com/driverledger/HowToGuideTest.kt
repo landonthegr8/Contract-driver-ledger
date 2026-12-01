@@ -1,5 +1,6 @@
 package com.driverledger
 
+import com.driverledger.core.model.DeliveryService
 import com.driverledger.ui.HowToGuide
 import com.driverledger.ui.Strings
 import org.junit.Assert.assertEquals
@@ -93,6 +94,29 @@ class HowToGuideTest {
         assertTrue(
             "and must still say what happened, not just that checking is wise",
             Strings.HOWTO_4_BODY.contains("40%"),
+        )
+    }
+
+    @Test
+    fun `the guide counts the platforms correctly`() {
+        // Step three tells the driver how long the list will be. That is a
+        // number in prose with nothing holding it to the list it describes,
+        // so hold it here: a twelfth platform should fail this test rather
+        // than quietly make the guide wrong.
+        val words = mapOf(
+            9 to "nine", 10 to "ten", 11 to "eleven", 12 to "twelve",
+            13 to "thirteen", 14 to "fourteen", 15 to "fifteen",
+        )
+        val count = DeliveryService.BUILT_IN_NAMES.size
+        val word = words[count]
+        assertTrue(
+            "there are now $count built-in platforms and this test has no word for it",
+            word != null,
+        )
+        assertTrue(
+            "step three says \"${Strings.HOWTO_3_BODY.take(60)}...\" but there are " +
+                "$count built-in platforms, so it should say \"$word\"",
+            Strings.HOWTO_3_BODY.contains("ships with $word"),
         )
     }
 
